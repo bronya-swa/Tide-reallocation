@@ -2,7 +2,7 @@
   "item.tide_weather.local_weather_gauge": "Local Weather Gauge",
   "item.tide_weather.local_weather_gauge.desc_0": "Shows the real-world temperature",
   "item.tide_weather.local_weather_gauge.desc_1": "It works!",
-  "item.tide_weather.local_weather_gauge.credit": "Weather data: Open-Meteo.com · Location: ipwho.is",
+  "item.tide_weather.local_weather_gauge.credit": "Weather data: Open-Meteo.com · Location: FreeIPAPI.com / DB-IP",
   "message.tide_weather.locating": "Locating...",
   "message.tide_weather.fetching": "Fetching temperature...",
   "message.tide_weather.unavailable": "Temperature unavailable"

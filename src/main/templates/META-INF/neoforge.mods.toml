@@ -46,7 +46,7 @@ displayURL="https://github.com/bronya-swa/TideWeather-for-1.21.1-neoforge" #opti
 
 # The description text for the mod (multi line!) (#mandatory)
 description='''
-TideWeather, a client-side addon for Tide that shows the real-world local temperature on Minecraft 1.21.1. Weather data by Open-Meteo.com (CC BY 4.0). Location data by ipwho.is.
+TideWeather, a client-side addon for Tide that shows the real-world local temperature on Minecraft 1.21.1. Weather data by Open-Meteo.com (CC BY 4.0). Location data via FreeIPAPI; IP Geolocation by DB-IP (CC BY 4.0).
 '''
 
 # The [[mixins]] block allows you to declare your mixin config to FML so that it gets loaded.

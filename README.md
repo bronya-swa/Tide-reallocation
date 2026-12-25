@@ -24,7 +24,7 @@ clients without the mod are not supported.
 - `LocalWeatherGaugeItem` extends Tide's `AbstractInformationalItem`. Tooltips, the right-click
   action-bar message, click sound, HUD row and refresh timing are Tide's existing behaviour.
   The item is added to the `tide:informational` item tag and to Tide's creative tab.
-- `ClientWeatherService` runs one daemon background thread. **By default it is idle and sends no network requests**: `autoLocate` defaults to `false` and `latitude`/`longitude` are `null`. To enable it, set `"autoLocate": true` in the config file and restart the game: it then resolves an approximate location via `ipwho.is` and fetches the current 2 m air temperature from Open-Meteo (`api.open-meteo.com`, no API key), refreshing every `refreshMinutes` (default 15). Alternatively, leave `autoLocate` false and fill in manual coordinates to allow only the weather request. Failed requests retry after 1 minute; the last successful value is kept.
+- `ClientWeatherService` runs one daemon background thread. **By default it is idle and sends no network requests**: `autoLocate` defaults to `false` and `latitude`/`longitude` are `null`. To enable it, set `"autoLocate": true` in the config file and restart the game: it then resolves an approximate location via FreeIPAPI and fetches the current 2 m air temperature from Open-Meteo (`api.open-meteo.com`, no API key), refreshing every `refreshMinutes` (default 15). Alternatively, leave `autoLocate` false and fill in manual coordinates to allow only the weather request. Failed requests retry after 1 minute; the last successful value is kept.
 - The client and integrated server share the same JVM, so the item reads the latest cached value
   through a thread-safe in-memory snapshot. No network call happens on the render/server thread.
 - The temperature unit follows Tide's existing `useFahrenheit` client setting.
@@ -70,7 +70,7 @@ setting manual coordinates starts the requests described below. **`autoLocate: f
 
 | Provider | Request | Frequency | What leaves the client | What is kept |
 | --- | --- | --- | --- | --- |
-| [ipwho.is](https://ipwho.is/) (IPWhois.io) | `GET https://ipwho.is/` | Only after the user sets `autoLocate: true`: once per game launch; retried on failure | No query/body payload; the service necessarily sees the request's source IP | Only `latitude`, `longitude` and `city` are read from the response. The IP field in the response is ignored and never stored |
+| [FreeIPAPI](https://freeipapi.com/) | `GET https://free.freeipapi.com/api/v1/json/` | Only after the user sets `autoLocate: true`: once per game launch; retried on failure | No query/body payload; the service necessarily sees the request's source IP | Only `latitude`, `longitude` and `cityName` are read from the response. The `ipAddress` field is ignored and never stored |
 | [Open-Meteo](https://open-meteo.com/) | `GET https://api.open-meteo.com/v1/forecast?...&current=temperature_2m&temperature_unit=celsius&timezone=auto` | After `autoLocate: true` or valid manual coordinates: at startup, then every `refreshMinutes` (default 15); failures retry after 1 minute | Latitude/longitude rounded to 4 decimals and fixed query parameters; a `TideWeather/0.1.0` User-Agent | The current `temperature_2m` value in °C |
 
 **Attribution and provider terms**
@@ -81,19 +81,23 @@ setting manual coordinates starts the requests described below. **`autoLocate: f
   non-commercial open-source project and, when enabled, makes about 1 call per 15 minutes while running. See
   [Open-Meteo Terms](https://open-meteo.com/en/terms). Commercial forks or ad-supported builds must
   arrange their own API plan and keep attribution.
-- **Approximate IP geolocation by [ipwho.is](https://ipwho.is/) / IPWhois.io.** The documentation
-  describes a keyless free endpoint with 1,000 requests/day per client IP address. The IPWhois.io
-  [Terms of Service](https://ipwhois.io/terms) mention registering with a valid email and describe
-  account use as personal/internal business use, while its pricing page says the free endpoint needs
-  no signup. This wording should be reviewed before a public, high-volume release.
+- **Approximate IP geolocation by [FreeIPAPI](https://freeipapi.com/)**, which lists
+  [DB-IP](https://db-ip.com/) among its data sources. FreeIPAPI's
+  [API docs](https://freeipapi.com/docs/api-reference/get-ip-info) describe a keyless free endpoint
+  (10 requests per 10 seconds, up to 60 per minute; no account or API key); see its
+  [Terms of Use](https://freeipapi.com/terms). Its
+  [Privacy Policy](https://freeipapi.com/privacy) says API request logs may be collected for
+  monitoring, performance and debugging. **IP Geolocation by DB-IP** is licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); attribution is given here and in the
+  in-game tooltip. FreeIPAPI and DB-IP do not endorse this project.
 - The in-game item tooltip includes the short credit line
-  `Weather data: Open-Meteo.com · Location: ipwho.is`.
+  `Weather data: Open-Meteo.com · Location: FreeIPAPI.com / DB-IP`.
 - Weather and location data are not redistributed by this repository.
 
 **Privacy note:** by default `autoLocate` is `false` and no coordinates are set, so no network
 request is sent. Only after you opt in with `"autoLocate": true` (and restart) does TideWeather send a
-request to ipwho.is; the approximate location is city-level, derived from the public IP, not GPS. The
-IP returned by ipwho.is is ignored and no IP is written to the config file. The city name and
+request to FreeIPAPI; the approximate location is city-level, derived from the public IP, not GPS. The
+`ipAddress` field returned by FreeIPAPI is ignored and no IP is written to the config file. The city name and
 temperature are **not written at INFO level**; they are logged only at **DEBUG** level (disabled by
 default), so a normal shared log does not expose them (the city is not shown in the HUD either). To
 avoid the IP geolocation request while still showing weather, leave `autoLocate` false and
@@ -106,7 +110,7 @@ value.
 When enabled or configured with coordinates, requires an internet connection. The weather is fetched from a third-party service and may be
 unavailable or inaccurate; in that case the item shows a short status message instead of a
 temperature. This project is not affiliated with or endorsed by Tide's authors, Mojang/Microsoft,
-NeoForge, IPWhois.io or Open-Meteo.
+NeoForge, FreeIPAPI, DB-IP or Open-Meteo.
 
 ## Building
 

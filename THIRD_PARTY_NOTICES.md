@@ -35,3 +35,25 @@ provenance is also stated in `README.md` and the project description.
 
 The modified artwork remains under MPL-2.0, the same license as Tide-2 and TideWeather.
 TideWeather is distributed under MPL-2.0 as well.
+## Network services and data attribution (not bundled)
+
+TideWeather can optionally send requests to the following third-party services. No code or data files
+from them are bundled in this repository or its jar. With the default config (`autoLocate: false`,
+null coordinates) no request is sent.
+
+### FreeIPAPI and DB-IP
+
+- Service: [FreeIPAPI](https://freeipapi.com/); free endpoint `https://free.freeipapi.com/api/v1/json/`.
+- Free plan: 10 requests per 10 seconds, up to 60 per minute; no account or API key needed.
+- Data attribution: **IP Geolocation by [DB-IP](https://db-ip.com/)**. [FreeIPAPI's Data Sources](https://freeipapi.com/data-sources) page lists DB-IP among its sources; DB-IP's free geolocation data is licensed under CC BY 4.0.
+- FreeIPAPI terms: https://freeipapi.com/terms; privacy: https://freeipapi.com/privacy (API request
+  logs may be collected for monitoring, performance and debugging).
+
+### Open-Meteo
+
+- Weather data by [Open-Meteo.com](https://open-meteo.com/), licensed under CC BY 4.0.
+- API terms: https://open-meteo.com/en/terms (free API: non-commercial use, below 10,000 calls/day,
+  5,000/hour and 600/minute).
+- Endpoint: `https://api.open-meteo.com/v1/forecast`.
+
+The in-game tooltip credit line is `Weather data: Open-Meteo.com · Location: FreeIPAPI.com / DB-IP`.

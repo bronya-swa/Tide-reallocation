@@ -37,8 +37,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * this static snapshot directly without a custom network packet.</p>
  */
 public final class ClientWeatherService {
-    /** Free IP geolocation endpoint; returns approximate city-level coordinates. */
-    private static final String GEOLOCATION_URL = "https://ipwho.is/";
+    /** FreeIPAPI free endpoint; returns approximate city-level coordinates for the caller IP. */
+    private static final String GEOLOCATION_URL = "https://free.freeipapi.com/api/v1/json/";
     /** Free weather endpoint (no API key). %s values are latitude and longitude. */
     private static final String WEATHER_URL_FORMAT =
             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m&temperature_unit=celsius&timezone=auto";
@@ -206,19 +206,20 @@ public final class ClientWeatherService {
      */
     private static GeoPoint locate() throws IOException, InterruptedException {
         JsonObject json = fetchJson(GEOLOCATION_URL);
-        if (!json.has("success") || !json.get("success").getAsBoolean()) {
-            String message = json.has("message") ? json.get("message").getAsString() : "unknown error";
-            throw new IOException("ipwho.is geolocation failed: " + message);
-        }
 
+        // FreeIPAPI's /api/v1/ response has numeric latitude/longitude and string cityName.
+        // The ipAddress field describes this client and is deliberately ignored.
         double lat = requiredDouble(json, "latitude");
         double lon = requiredDouble(json, "longitude");
         if (!isValidCoordinates(lat, lon)) {
-            throw new IOException("ipwho.is returned invalid coordinates");
+            throw new IOException("FreeIPAPI returned invalid coordinates");
         }
-        String city = json.has("city") && !json.get("city").isJsonNull()
-                ? json.get("city").getAsString()
+        String city = json.has("cityName") && !json.get("cityName").isJsonNull()
+                ? json.get("cityName").getAsString()
                 : "unknown location";
+        if (city.trim().isEmpty()) {
+            city = "unknown location";
+        }
         return new GeoPoint(lat, lon, city);
     }
 
