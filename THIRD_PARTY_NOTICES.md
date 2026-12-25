@@ -11,4 +11,5 @@
 TideWeather is an unofficial addon. It is not affiliated with or endorsed by the Tide authors.
 
 The Climate Gauge artwork and the Tide informational-item API informed this addon's item/HUD implementation.
+Modified artwork: `assets/tide_weather/textures/item/local_weather_gauge.png` and `assets/tide/textures/gui/info_icons/local_weather_gauge.png` are recolored derivatives of Tide's `assets/tide/textures/item/climate_gauge.png` and `assets/tide/textures/gui/info_icons/climate_gauge.png` (MPL-2.0).
 TideWeather is distributed under MPL-2.0 as well.
