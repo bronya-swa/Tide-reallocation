@@ -25,7 +25,9 @@ public class LocalWeatherGaugeItem extends AbstractInformationalItem {
     public LocalWeatherGaugeItem(Properties properties) {
         super(properties,
                 Component.translatable("item.tide_weather.local_weather_gauge.desc_0"),
-                Component.translatable("item.tide_weather.local_weather_gauge.desc_1"));
+                Component.translatable("item.tide_weather.local_weather_gauge.desc_1"),
+                // Visible in-game attribution for the third-party weather/location data (see README).
+                Component.translatable("item.tide_weather.local_weather_gauge.credit"));
     }
 
     /**
