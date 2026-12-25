@@ -17,7 +17,7 @@ and re-check provider terms at release time.
 | Item | Status |
 | --- | --- |
 | Project source | MPL-2.0 (`LICENSE` copied from the MPL-2.0 text); project files carry no conflicting license. |
-| Tide 2.1.1 dependency | **Not redistributed**: the Tide jar was removed from the tracked tree and rewritten out of all branch history. TideWeather only uses its public API and includes attribution/license/source notices for Tide. Local builds expect the user's own unmodified jar at `libs/tide-neoforge-1.21.1-2.1.1.jar` (git-ignored). |
+| Tide 2.1.1 dependency | **Not redistributed**: the Tide jar was removed from the tracked tree and rewritten out of all branch history. Tide-reallocation only uses its public API and includes attribution/license/source notices for Tide. Local builds expect the user's own unmodified jar at `libs/tide-neoforge-1.21.1-2.1.1.jar` (git-ignored). |
 | Recoloured item/HUD artwork | Derived from Tide's MPL-2.0 Climate Gauge textures; provenance and the fact that they are modified are recorded in `THIRD_PARTY_NOTICES.md`. Project is distributed under MPL-2.0, so the derivative stays under the same license. |
 | Tide API usage | Public classes only (`AbstractInformationalItem`, `InformationalItem`, `Tide.CLIENT_CONFIG`), Tide item tag and creative-tab key. No Tide source was copied; no Mixin/reflection is used. |
 | NeoForge MDK template | MIT notice retained in `TEMPLATE_LICENSE.txt`. Gradle wrapper jar is the standard Gradle wrapper and carries its own `META-INF/LICENSE`. |
@@ -54,7 +54,7 @@ and re-check provider terms at release time.
 
 - Only after auto-location is enabled does the client send its public IP implicitly to FreeIPAPI; reads only `latitude`, `longitude` and `cityName`, and ignores the returned `ipAddress`. The default config (`autoLocate: false`, null coordinates) sends no IP-geolocation or weather request.
 - Sends city-level coordinates (4-decimal rounding) to Open-Meteo; no account identifiers, no game player names, no UUIDs.
-- No IP or geolocation response is persisted to config. The city name and real temperature are logged only at **DEBUG** level (`TideWeather refreshed real-world temperature: ... (City)`), disabled by default, not at INFO; a normal shared log does not expose them.
+- No IP or geolocation response is persisted to config. The city name and real temperature are logged only at **DEBUG** level (`Tide-reallocation refreshed real-world temperature: ... (City)`), disabled by default, not at INFO; a normal shared log does not expose them.
 - Default configuration (`autoLocate: false`, null coordinates) sends no network request. **`autoLocate: false` is not an offline mode:** manual coordinates mode (`autoLocate: false` with latitude/longitude filled) sends only the weather request (including those coordinates) to Open-Meteo and removes only the IP geolocation request.
 - README discloses all of the above.
 
@@ -77,11 +77,11 @@ As of 2026-12-25, `WeatherConfig.autoLocate` defaults to **false** and the gener
 
 ## 8. Release jar packaging check (2026-12-25, after provider replacement)
 
-Verified the repacked artifact `build/libs/tide_weather-0.1.0.jar` (45,850 bytes, SHA-256
-`720856E07FA810F4C1EA6BBBE08BDEFBC910DB3B5DFB7E5A92BADFE96EEEF51B`):
+Verified the repacked artifact `build/libs/tide_reallocation-0.1.0.jar` (46,286 bytes, SHA-256
+`EA0207F35B4B53812670C7F19E6DE4E843C138413E84DD257A5BE091E0B6D51C`):
 
 - 23 file entries including the in-game config screen class, **no nested `.jar`/`.zip`**, **no `com/li64/tide` classes** and no original Tide
-  Climate Gauge assets or Tide jar. The only Tide-namespace files are TideWeather's own recoloured HUD
+  Climate Gauge assets or Tide jar. The only Tide-namespace files are Tide-reallocation's own recoloured HUD
   icon (`assets/tide/.../local_weather_gauge.png`) and additive tag (`data/tide/tags/item/informational.json`).
 - Legal documents bundled in the jar and byte-identical to the repository copies:
   `META-INF/LICENSE` (MPL-2.0), `META-INF/TEMPLATE_LICENSE.txt` (MIT template notice),

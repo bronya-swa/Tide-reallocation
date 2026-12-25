@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "tide_weather:local_weather_gauge"
+        "recipe": "tide_reallocation:local_weather_gauge"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -26,7 +26,7 @@
   ],
   "rewards": {
     "recipes": [
-      "tide_weather:local_weather_gauge"
+      "tide_reallocation:local_weather_gauge"
     ]
   }
 }

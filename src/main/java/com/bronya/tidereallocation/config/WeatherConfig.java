@@ -1,6 +1,6 @@
-package com.bronya.tideweather.config;
+package com.bronya.tidereallocation.config;
 
-import com.bronya.tideweather.TideWeather;
+import com.bronya.tidereallocation.TideReallocation;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.neoforged.fml.loading.FMLPaths;
@@ -13,7 +13,7 @@ import java.nio.file.Path;
 /**
  * Tiny JSON config for the client weather service.
  *
- * <p>File location: {@code <game>/config/tide_weather-client.json}. This class deliberately
+ * <p>File location: {@code <game>/config/tide_reallocation-client.json}. This class deliberately
  * uses Gson directly instead of the NeoForge config system so the few user-facing options
  * remain easy to inspect and edit by hand. The in-game settings screen edits this same file via
  * {@link #save(WeatherConfig)} and applies changes immediately.</p>
@@ -55,7 +55,7 @@ public final class WeatherConfig {
             if (Files.notExists(path)) {
                 WeatherConfig defaults = new WeatherConfig();
                 save(path, defaults);
-                TideWeather.LOGGER.info("Created default TideWeather config at {}", path);
+                TideReallocation.LOGGER.info("Created default Tide-reallocation config at {}", path);
                 return defaults;
             }
 
@@ -65,7 +65,7 @@ public final class WeatherConfig {
             loaded.normalize();
             return loaded;
         } catch (Exception exception) {
-            TideWeather.LOGGER.warn("Could not read {}; using built-in defaults: {}",
+            TideReallocation.LOGGER.warn("Could not read {}; using built-in defaults: {}",
                     path, exception.toString());
             return new WeatherConfig();
         }
@@ -83,7 +83,7 @@ public final class WeatherConfig {
             save(configPath(), config);
             return true;
         } catch (Exception exception) {
-            TideWeather.LOGGER.warn("Could not save TideWeather config to {}: {}",
+            TideReallocation.LOGGER.warn("Could not save Tide-reallocation config to {}: {}",
                     configPath(), exception.toString());
             return false;
         }
@@ -100,6 +100,6 @@ public final class WeatherConfig {
     }
 
     public static Path configPath() {
-        return FMLPaths.CONFIGDIR.get().resolve("tide_weather-client.json");
+        return FMLPaths.CONFIGDIR.get().resolve("tide_reallocation-client.json");
     }
 }

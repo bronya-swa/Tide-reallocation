@@ -36,7 +36,7 @@ displayName="${mod_name}" #mandatory
 displayURL="https://github.com/bronya-swa/Tide-reallocation" #optional
 
 # A file name (in the root of the mod JAR) containing a logo for display
-#logoFile="tideweather.png" #optional
+#logoFile="tidereallocation.png" #optional
 
 # A text field displayed in the mod UI
 #credits="" #optional
@@ -46,7 +46,7 @@ displayURL="https://github.com/bronya-swa/Tide-reallocation" #optional
 
 # The description text for the mod (multi line!) (#mandatory)
 description='''
-TideWeather, a client-side addon for Tide that shows the real-world local temperature on Minecraft 1.21.1. Weather data by Open-Meteo.com (CC BY 4.0). Location data via FreeIPAPI; IP Geolocation by DB-IP (CC BY 4.0).
+Tide-reallocation, a client-side addon for Tide that shows the real-world local temperature on Minecraft 1.21.1. Weather data by Open-Meteo.com (CC BY 4.0). Location data via FreeIPAPI; IP Geolocation by DB-IP (CC BY 4.0).
 '''
 
 # The [[mixins]] block allows you to declare your mixin config to FML so that it gets loaded.

@@ -1,6 +1,6 @@
-package com.bronya.tideweather;
+package com.bronya.tidereallocation;
 
-import com.bronya.tideweather.weather.ClientWeatherService;
+import com.bronya.tidereallocation.weather.ClientWeatherService;
 import com.li64.tide.Tide;
 import com.li64.tide.registries.items.AbstractInformationalItem;
 import net.minecraft.network.chat.Component;
@@ -24,10 +24,10 @@ public class LocalWeatherGaugeItem extends AbstractInformationalItem {
 
     public LocalWeatherGaugeItem(Properties properties) {
         super(properties,
-                Component.translatable("item.tide_weather.local_weather_gauge.desc_0"),
-                Component.translatable("item.tide_weather.local_weather_gauge.desc_1"),
+                Component.translatable("item.tide_reallocation.local_weather_gauge.desc_0"),
+                Component.translatable("item.tide_reallocation.local_weather_gauge.desc_1"),
                 // Visible in-game attribution for the third-party weather/location data (see README).
-                Component.translatable("item.tide_weather.local_weather_gauge.credit"));
+                Component.translatable("item.tide_reallocation.local_weather_gauge.credit"));
     }
 
     /**
@@ -66,15 +66,15 @@ public class LocalWeatherGaugeItem extends AbstractInformationalItem {
         // Defensive branches: the value normally comes from our own getResult(), but a null or
         // malformed value must never crash Tide's client-side packet handler with an NPE/NFE.
         if (result == null || RESULT_UNAVAILABLE.equals(result)) {
-            return Component.translatable("message.tide_weather.unavailable");
+            return Component.translatable("message.tide_reallocation.unavailable");
         }
-        if (RESULT_LOCATING.equals(result)) return Component.translatable("message.tide_weather.locating");
-        if (RESULT_FETCHING.equals(result)) return Component.translatable("message.tide_weather.fetching");
+        if (RESULT_LOCATING.equals(result)) return Component.translatable("message.tide_reallocation.locating");
+        if (RESULT_FETCHING.equals(result)) return Component.translatable("message.tide_reallocation.fetching");
 
         try {
             return Component.literal(Float.parseFloat(result) + (useFahrenheit() ? "°F" : "°C"));
         } catch (NumberFormatException malformedValue) {
-            return Component.translatable("message.tide_weather.unavailable");
+            return Component.translatable("message.tide_reallocation.unavailable");
         }
     }
 

@@ -13,31 +13,31 @@
 - SHA-256 of the upstream 2.1.1 jar used for local verification (not included in the repository): `F7C4592C593901CF14DE8FC24E9252FD1A959E6559964CE128BC8E2C8660C8CA`
 - No standalone copyright line was found in the jar metadata or upstream `LICENSE.txt`; the author metadata and the MPL-2.0 license text are retained above unmodified.
 
-TideWeather is an unofficial addon. It is not affiliated with or endorsed by the Tide authors.
+Tide-reallocation is an unofficial addon. It is not affiliated with or endorsed by the Tide authors.
 
 ### Tide API usage
 
-TideWeather uses Tide's public informational-item API and item tag (`AbstractInformationalItem`,
+Tide-reallocation uses Tide's public informational-item API and item tag (`AbstractInformationalItem`,
 `InformationalItem`, `Tide.CLIENT_CONFIG`, `tide:informational`, creative tab `tide:tide`).
 No Tide Java source was copied into this project and no Tide classes are modified at runtime
 (no Mixin/reflection).
 
 ### Modified artwork (derived from Tide)
 
-The following files in TideWeather are **modified versions** of Tide's Climate Gauge artwork
-(Tide-2, MPL-2.0). They were recoloured by the TideWeather author (red liquid → blue); this
+The following files in Tide-reallocation are **modified versions** of Tide's Climate Gauge artwork
+(Tide-2, MPL-2.0). They were recoloured by the Tide-reallocation author (red liquid → blue); this
 provenance is also stated in `README.md` and the project description.
 
-| TideWeather file (modified) | Original Tide file |
+| Tide-reallocation file (modified) | Original Tide file |
 | --- | --- |
-| `src/main/resources/assets/tide_weather/textures/item/local_weather_gauge.png` | `assets/tide/textures/item/climate_gauge.png` |
+| `src/main/resources/assets/tide_reallocation/textures/item/local_weather_gauge.png` | `assets/tide/textures/item/climate_gauge.png` |
 | `src/main/resources/assets/tide/textures/gui/info_icons/local_weather_gauge.png` | `assets/tide/textures/gui/info_icons/climate_gauge.png` |
 
-The modified artwork remains under MPL-2.0, the same license as Tide-2 and TideWeather.
-TideWeather is distributed under MPL-2.0 as well.
+The modified artwork remains under MPL-2.0, the same license as Tide-2 and Tide-reallocation.
+Tide-reallocation is distributed under MPL-2.0 as well.
 ## Network services and data attribution (not bundled)
 
-TideWeather can optionally send requests to the following third-party services. No code or data files
+Tide-reallocation can optionally send requests to the following third-party services. No code or data files
 from them are bundled in this repository or its jar. With the default config (`autoLocate: false`,
 null coordinates) no request is sent.
 

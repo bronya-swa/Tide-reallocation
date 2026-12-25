@@ -1,7 +1,7 @@
-package com.bronya.tideweather.client;
+package com.bronya.tidereallocation.client;
 
-import com.bronya.tideweather.config.WeatherConfig;
-import com.bronya.tideweather.weather.ClientWeatherService;
+import com.bronya.tidereallocation.config.WeatherConfig;
+import com.bronya.tidereallocation.weather.ClientWeatherService;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -12,14 +12,14 @@ import net.minecraft.network.chat.Component;
 import java.math.BigDecimal;
 
 /**
- * In-game settings screen for TideWeather, opened from the Mods list config button.
+ * In-game settings screen for Tide-reallocation, opened from the Mods list config button.
  *
  * <p>The screen edits the same JSON file used by {@link WeatherConfig} and then calls
  * {@link ClientWeatherService#applyConfig(WeatherConfig)} so changes take effect without
  * restarting Minecraft. Saving auto-locate ON or manual coordinates can start third-party
  * requests; the note shown above the fields explains exactly which data leaves the client.</p>
  */
-public final class TideWeatherConfigScreen extends Screen {
+public final class TideReallocationConfigScreen extends Screen {
     private static final int CONTROL_HEIGHT = 20;
     private static final int LABEL_GAP = 11;
     private static final int TEXT_COLOR = 0xFFFFFF;
@@ -49,8 +49,8 @@ public final class TideWeatherConfigScreen extends Screen {
     /**
      * @param parent the Mods list screen to return to when this screen closes
      */
-    public TideWeatherConfigScreen(Screen parent) {
-        super(Component.translatable("screen.tide_weather.config.title"));
+    public TideReallocationConfigScreen(Screen parent) {
+        super(Component.translatable("screen.tide_reallocation.config.title"));
         this.parent = parent;
     }
 
@@ -77,7 +77,7 @@ public final class TideWeatherConfigScreen extends Screen {
 
         this.addRenderableWidget(new MultiLineTextWidget(
                 this.left, this.noteY,
-                Component.translatable("screen.tide_weather.config.note"), this.font
+                Component.translatable("screen.tide_reallocation.config.note"), this.font
         ).setMaxWidth(this.panelWidth).setColor(LABEL_COLOR));
 
         this.autoLocateButton = this.addRenderableWidget(Button.builder(
@@ -100,11 +100,11 @@ public final class TideWeatherConfigScreen extends Screen {
 
         int buttonWidth = (this.panelWidth - 8) / 2;
         this.addRenderableWidget(Button.builder(
-                Component.translatable("screen.tide_weather.config.save"),
+                Component.translatable("screen.tide_reallocation.config.save"),
                 button -> this.saveAndApply()
         ).bounds(this.left, this.buttonY, buttonWidth, CONTROL_HEIGHT).build());
         this.addRenderableWidget(Button.builder(
-                Component.translatable("screen.tide_weather.config.cancel"),
+                Component.translatable("screen.tide_reallocation.config.cancel"),
                 button -> this.onClose()
         ).bounds(this.left + buttonWidth + 8, this.buttonY, buttonWidth, CONTROL_HEIGHT).build());
 
@@ -114,18 +114,18 @@ public final class TideWeatherConfigScreen extends Screen {
     private EditBox addTextFields(String field, int y, String value) {
         EditBox box = new EditBox(
                 this.font, this.left, y, this.panelWidth, CONTROL_HEIGHT,
-                Component.translatable("screen.tide_weather.config." + field)
+                Component.translatable("screen.tide_reallocation.config." + field)
         );
         box.setMaxLength(field.equals("refresh") ? 5 : 24);
         box.setValue(value);
-        box.setHint(Component.translatable("screen.tide_weather.config." + field));
+        box.setHint(Component.translatable("screen.tide_reallocation.config." + field));
         return this.addRenderableWidget(box);
     }
 
     private Component autoLocateLabel() {
         return Component.translatable(this.autoLocate
-                ? "screen.tide_weather.config.auto_locate_on"
-                : "screen.tide_weather.config.auto_locate_off");
+                ? "screen.tide_reallocation.config.auto_locate_on"
+                : "screen.tide_reallocation.config.auto_locate_off");
     }
 
     /** Manual coordinates are only read by the service while auto-locate is disabled. */
@@ -144,11 +144,11 @@ public final class TideWeatherConfigScreen extends Screen {
         try {
             refreshMinutes = Integer.parseInt(this.refreshBox.getValue().trim());
         } catch (NumberFormatException exception) {
-            this.showError("screen.tide_weather.config.error.refresh");
+            this.showError("screen.tide_reallocation.config.error.refresh");
             return;
         }
         if (refreshMinutes < 1 || refreshMinutes > 1440) {
-            this.showError("screen.tide_weather.config.error.refresh");
+            this.showError("screen.tide_reallocation.config.error.refresh");
             return;
         }
 
@@ -158,7 +158,7 @@ public final class TideWeatherConfigScreen extends Screen {
             String latText = this.latitudeBox.getValue().trim();
             String lonText = this.longitudeBox.getValue().trim();
             if (latText.isEmpty() != lonText.isEmpty()) {
-                this.showError("screen.tide_weather.config.error.coordinates_required");
+                this.showError("screen.tide_reallocation.config.error.coordinates_required");
                 return;
             }
             if (!latText.isEmpty()) {
@@ -166,13 +166,13 @@ public final class TideWeatherConfigScreen extends Screen {
                     newLatitude = Double.valueOf(latText);
                     newLongitude = Double.valueOf(lonText);
                 } catch (NumberFormatException exception) {
-                    this.showError("screen.tide_weather.config.error.coordinates_number");
+                    this.showError("screen.tide_reallocation.config.error.coordinates_number");
                     return;
                 }
                 if (!Double.isFinite(newLatitude) || !Double.isFinite(newLongitude)
                         || newLatitude < -90.0 || newLatitude > 90.0
                         || newLongitude < -180.0 || newLongitude > 180.0) {
-                    this.showError("screen.tide_weather.config.error.coordinates_range");
+                    this.showError("screen.tide_reallocation.config.error.coordinates_range");
                     return;
                 }
             }
@@ -185,7 +185,7 @@ public final class TideWeatherConfigScreen extends Screen {
         next.refreshMinutes = refreshMinutes;
 
         if (!WeatherConfig.save(next)) {
-            this.showError("screen.tide_weather.config.error.save");
+            this.showError("screen.tide_reallocation.config.error.save");
             return;
         }
         ClientWeatherService.applyConfig(next);
@@ -200,11 +200,11 @@ public final class TideWeatherConfigScreen extends Screen {
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         guiGraphics.drawCenteredString(this.font, this.title, this.width / 2, this.titleY, TEXT_COLOR);
-        guiGraphics.drawString(this.font, Component.translatable("screen.tide_weather.config.latitude"),
+        guiGraphics.drawString(this.font, Component.translatable("screen.tide_reallocation.config.latitude"),
                 this.left, this.latitudeY - LABEL_GAP, LABEL_COLOR);
-        guiGraphics.drawString(this.font, Component.translatable("screen.tide_weather.config.longitude"),
+        guiGraphics.drawString(this.font, Component.translatable("screen.tide_reallocation.config.longitude"),
                 this.left, this.longitudeY - LABEL_GAP, LABEL_COLOR);
-        guiGraphics.drawString(this.font, Component.translatable("screen.tide_weather.config.refresh"),
+        guiGraphics.drawString(this.font, Component.translatable("screen.tide_reallocation.config.refresh"),
                 this.left, this.refreshY - LABEL_GAP, LABEL_COLOR);
         if (!this.errorMessage.getString().isEmpty()) {
             guiGraphics.drawCenteredString(this.font, this.errorMessage, this.width / 2, this.errorY, ERROR_COLOR);

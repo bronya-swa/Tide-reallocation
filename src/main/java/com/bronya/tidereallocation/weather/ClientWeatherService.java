@@ -1,7 +1,7 @@
-package com.bronya.tideweather.weather;
+package com.bronya.tidereallocation.weather;
 
-import com.bronya.tideweather.TideWeather;
-import com.bronya.tideweather.config.WeatherConfig;
+import com.bronya.tidereallocation.TideReallocation;
+import com.bronya.tidereallocation.config.WeatherConfig;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -45,7 +45,7 @@ public final class ClientWeatherService {
     private static final String WEATHER_URL_FORMAT =
             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m&temperature_unit=celsius&timezone=auto";
     private static final String USER_AGENT =
-            "TideWeather/0.1.0 (+https://github.com/bronya-swa/Tide-reallocation)";
+            "Tide-reallocation/0.1.0 (+https://github.com/bronya-swa/Tide-reallocation)";
 
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(6);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
@@ -126,14 +126,14 @@ public final class ClientWeatherService {
 
         try {
             WeatherConfig loaded = WeatherConfig.loadOrCreate();
-            TideWeather.LOGGER.info(
-                    "TideWeather weather service started (autoLocate={}, refreshMinutes={})",
+            TideReallocation.LOGGER.info(
+                    "Tide-reallocation weather service started (autoLocate={}, refreshMinutes={})",
                     loaded.autoLocate, loaded.refreshMinutes
             );
             // Run the blocking HTTP work on our own daemon thread, never on the client thread.
             applyConfig(loaded);
         } catch (Throwable throwable) {
-            TideWeather.LOGGER.error("TideWeather could not start the weather service", throwable);
+            TideReallocation.LOGGER.error("Tide-reallocation could not start the weather service", throwable);
             SNAPSHOT.set(WeatherSnapshot.unavailable());
         }
     }
@@ -176,14 +176,14 @@ public final class ClientWeatherService {
         }
 
         if (!hasLocationSource) {
-            TideWeather.LOGGER.info(
-                    "TideWeather is idle: no network requests are sent. Enable auto-locate or enter manual coordinates in the settings to start."
+            TideReallocation.LOGGER.info(
+                    "Tide-reallocation is idle: no network requests are sent. Enable auto-locate or enter manual coordinates in the settings to start."
             );
             return;
         }
 
-        TideWeather.LOGGER.info(
-                "TideWeather applying settings (autoLocate={}, refreshMinutes={})",
+        TideReallocation.LOGGER.info(
+                "Tide-reallocation applying settings (autoLocate={}, refreshMinutes={})",
                 newConfig.autoLocate, newConfig.refreshMinutes
         );
         EXECUTOR.execute(() -> refreshNow(generation));
@@ -259,14 +259,14 @@ public final class ClientWeatherService {
             }
             // Debug-only: the city name and real temperature could reveal a player's approximate
             // location if the log is shared. Keep INFO logs free of both values.
-            TideWeather.LOGGER.debug(
-                    "TideWeather refreshed real-world temperature: {} C ({})",
+            TideReallocation.LOGGER.debug(
+                    "Tide-reallocation refreshed real-world temperature: {} C ({})",
                     temperature, locationName
             );
         } catch (Exception exception) {
             synchronized (STATE_LOCK) {
                 if (generation != GENERATION.get()) return;
-                TideWeather.LOGGER.warn("TideWeather weather update failed: {}", exception.toString());
+                TideReallocation.LOGGER.warn("Tide-reallocation weather update failed: {}", exception.toString());
                 if (SNAPSHOT.get().status() != Status.READY) {
                     SNAPSHOT.set(WeatherSnapshot.unavailable());
                 }

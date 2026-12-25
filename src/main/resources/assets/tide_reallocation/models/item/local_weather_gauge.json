@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "tide_weather:item/local_weather_gauge"
+    "layer0": "tide_reallocation:item/local_weather_gauge"
   }
 }
