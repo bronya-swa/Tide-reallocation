@@ -1,5 +1,7 @@
 # TideWeather
 
+[简体中文](README.zh-CN.md) | English
+
 An unofficial, client-side NeoForge addon for [Tide](https://github.com/Lightning-64/Tide-2) on Minecraft 1.21.1.
 
 TideWeather adds one informational item, the **Local Weather Gauge** (`tide_weather:local_weather_gauge`,

@@ -1,0 +1,89 @@
+# TideWeather
+
+[English](README.md) | 简体中文
+
+TideWeather 是一个面向 Minecraft 1.21.1 的**非官方、仅客户端** NeoForge 附属 mod，依赖 [Tide](https://github.com/Lightning-64/Tide-2)。
+
+它新增一件与 Tide「气候测量仪」同类的信息物品——**现实气温计**（`tide_weather:local_weather_gauge`）。
+物品完整复用 Tide 的信息物品 GUI 和物品逻辑（tooltip、右键动作栏、音效、HUD 刷新方式），仅温度数值来源不同：显示玩家所在位置的现实世界气温。
+
+## 环境要求
+
+- Java 21
+- Minecraft 1.21.1
+- NeoForge 21.1.268
+- Tide 2.1.1（MPL-2.0）；`libs/` 中随仓库提供一份用于编译的副本
+
+适用范围：本机单人客户端（集成服务器）。不支持专用服务器，也不支持未安装本 mod 的多人客户端。
+
+## 工作原理
+
+- `LocalWeatherGaugeItem` 继承 Tide 的 `AbstractInformationalItem`。tooltip、右键动作栏提示、点击音效、HUD 行和刷新周期均为 Tide 既有行为。物品通过 `tide:informational` 物品标签加入 Tide 的信息物品体系，并加入 Tide 的创造模式标签页。
+- `ClientWeatherService` 只运行一个守护后台线程。启动时通过 `ipwho.is` 获取大致位置，再从 Open-Meteo（`api.open-meteo.com`，无需 API Key）获取当前 2 米气温；之后每 `refreshMinutes`（默认 15 分钟）刷新一次。请求失败 1 分钟后重试，并保留上次成功值。
+- 客户端与集成服务器共用同一 JVM，因此物品通过线程安全的内存快照读取最新缓存值；渲染线程/服务端线程上不会执行网络请求。
+- 温度单位沿用 Tide 自己的 `useFahrenheit` 客户端设置。
+- HUD 图标路径遵循 Tide 写死的 `assets/tide/textures/gui/info_icons/<物品路径>.png` 规则；物品贴图位于 `assets/tide_weather/textures/item/`。
+
+## 合成
+
+现实气温计使用无序合成：
+
+- Tide 的**气候测量仪**（`tide:climate_gauge`）
+- 1 × 指南针
+- 1 × 蓝色染料
+
+玩家拥有气候测量仪后，配方书会自动解锁该配方。也可从 Tide 创造模式标签页获取，或使用 `/give @s tide_weather:local_weather_gauge`。
+
+## 配置
+
+文件：`config/tide_weather-client.json`（首次启动时创建）。
+
+```json
+{
+  "autoLocate": true,
+  "latitude": null,
+  "longitude": null,
+  "refreshMinutes": 15
+}
+```
+
+- `autoLocate`：`true` 表示启动时通过公网 IP 解析大致位置。
+- `latitude` / `longitude`：把 `autoLocate` 设为 `false` 并填写这两个值，即可手动固定位置。
+- `refreshMinutes`：天气刷新间隔，限制在 1–1440 分钟。
+
+## 外部 API 与署名
+
+TideWeather 只从客户端访问以下两个第三方 HTTPS 服务，**没有后端、没有 API Key、没有遥测**；这是它的全部外部 API。
+
+| 服务 | 请求 | 频率 | 发出内容 | 保留内容 |
+| --- | --- | --- | --- | --- |
+| [ipwho.is](https://ipwho.is/)（IPWhois.io） | `GET https://ipwho.is/` | 自动定位模式下每次启动一次；失败重试 | 无请求参数/正文；服务器必然会看到请求来源 IP | 仅读取响应中的 `latitude`、`longitude`、`city`；响应中的 IP 字段被忽略，不会保存 |
+| [Open-Meteo](https://open-meteo.com/) | `GET https://api.open-meteo.com/v1/forecast?...&current=temperature_2m&temperature_unit=celsius&timezone=auto` | 启动时一次，之后每 `refreshMinutes`（默认 15 分钟）；失败 1 分钟后重试 | 保留 4 位小数的经纬度和固定查询参数；UA 为 `TideWeather/0.1.0` | 当前 `temperature_2m`（°C） |
+
+**署名与服务条款**
+
+- **天气数据由 [Open-Meteo.com](https://open-meteo.com/) 提供。** Open-Meteo 数据采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可，必须署名；免费 API 仅限非商业使用，且需低于每日 10,000 次、每小时 5,000 次、每分钟 600 次。TideWeather 是免费的、非商业的开源项目，运行期间约每 15 分钟请求 1 次。详见 [Open-Meteo 使用条款](https://open-meteo.com/en/terms)。商业分支或含广告的构建必须自行安排 API 套餐并保留署名。
+- **大致 IP 定位由 [ipwho.is](https://ipwho.is/) / IPWhois.io 提供。** 文档称免费端点无需 Key、每个客户端 IP 每天 1,000 次请求；但 IPWhois.io [服务条款](https://ipwhois.io/terms)提到需用有效邮箱注册以及个人/内部业务用途，而定价页又称免费端点无需注册。公开推广前应重新确认这些措辞。
+- 游戏内物品 tooltip 包含简短署名行：`Weather data: Open-Meteo.com · Location: ipwho.is`（中文界面为“天气数据：Open-Meteo.com · 定位：ipwho.is”）。
+- 本仓库不重新分发天气或位置数据。
+
+**隐私说明：** 位置是大致位置（城市级，由公网 IP 推导，不是 GPS）。ipwho.is 返回的 IP 会被忽略，不会写入配置文件；城市名和温度会以 INFO 级别写入 Minecraft 标准日志（城市不会显示在 HUD 上）。设置 `"autoLocate": false` 并填写经纬度可完全避免定位请求。
+
+渲染线程上不会执行网络请求。HTTP 连接超时 6 秒、请求超时 10 秒。请求/解析异常都会被捕获；此时物品显示简短状态文字，或保留上次成功的数值。
+
+需要联网。天气来自第三方服务，可能不可用或不准确；此时物品会显示状态提示而非温度。本项目与 Tide 作者、Mojang/Microsoft、NeoForge、IPWhois.io 或 Open-Meteo 均无关联，也未获其背书。
+
+## 构建
+
+```cmd
+gradlew.bat build
+```
+
+mod jar 输出到 `build/libs/`。`gradlew.bat runClient` 可启动开发客户端（需要 Tide 通过 `build.gradle` 的 `localRuntime` 依赖可用）。
+
+## 许可证
+
+本项目代码采用 Mozilla Public License 2.0（MPL-2.0），见 `LICENSE`。
+Tide-2 由其作者以 MPL-2.0 许可开发。NeoForge MDK 模板声明保留在 `TEMPLATE_LICENSE.txt` 中。随仓库附带的 Tide jar 与改色贴图见 `THIRD_PARTY_NOTICES.md`。
+
+开放前检查记录见 [OPEN_SOURCE_ASSESSMENT.md](OPEN_SOURCE_ASSESSMENT.md)。
