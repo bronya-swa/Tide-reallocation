@@ -32,6 +32,16 @@ clients without the mod are not supported.
 - The HUD icon path follows Tide's hard-coded `assets/tide/textures/gui/info_icons/<item path>.png`
   convention; the item texture is under `assets/tide_weather/textures/item/`.
 
+## Crafting
+
+The Local Weather Gauge is crafted with a shapeless recipe:
+
+- Tide's **Climate Gauge** (`tide:climate_gauge`)
+- 1 × Compass
+- 1 × Blue Dye
+
+The recipe is unlocked in the recipe book once the player has a Climate Gauge. The item can also be
+obtained from the Tide creative tab or with `/give @s tide_weather:local_weather_gauge`.
 ## Configuration
 
 File: `config/tide_weather-client.json` (created on first launch).

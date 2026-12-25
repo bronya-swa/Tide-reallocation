@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_climate_gauge": {
+      "conditions": {
+        "items": [
+          {
+            "items": "tide:climate_gauge"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "tide_weather:local_weather_gauge"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_climate_gauge"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "tide_weather:local_weather_gauge"
+    ]
+  }
+}
