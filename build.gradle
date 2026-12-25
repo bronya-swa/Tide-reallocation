@@ -32,6 +32,14 @@ sourceSets.main.resources {
     exclude("**/*.bbmodel") // BlockBench project files
     exclude("src/generated/**/.cache") // datagen cache files
 }
+// Ship the project's legal documents inside the mod jar, so every recipient of the jar gets the
+// license text, template notice, third-party notices and required attribution (not only GitHub visitors).
+tasks.named('processResources') {
+    from('LICENSE') { into 'META-INF' }
+    from('TEMPLATE_LICENSE.txt') { into 'META-INF' }
+    from('THIRD_PARTY_NOTICES.md') { into 'META-INF' }
+    from('licenses/Tide-2/LICENSE.txt') { into 'META-INF/licenses/Tide-2' }
+}
 
 repositories {
     // Add here additional repositories if required by some of the dependencies below.

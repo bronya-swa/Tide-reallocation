@@ -68,6 +68,27 @@ claims. IPWhois.io geolocation is now **opt-in by default** (`autoLocate: false`
 3. Keep `LICENSE`, `TEMPLATE_LICENSE.txt` and `THIRD_PARTY_NOTICES.md` in the public tree; do not remove or rewrite the MPL notices when publishing releases.
 4. Re-run this checklist after any new dependency or asset is added.
 
-## 8. Network opt-in default update
+## 7. Network opt-in default update
 
 As of 2026-12-25, `WeatherConfig.autoLocate` defaults to **false** and the generated default config has null coordinates. With that default the client sends **no** IP geolocation request and **no** weather request; `ClientWeatherService` stays idle. The user must explicitly set `"autoLocate": true` (and restart) to enable IP geolocation + weather, or fill manual `latitude`/`longitude` to enable only the weather request.
+
+## 8. Release jar packaging check (2026-12-25)
+
+Verified the repacked artifact `build/libs/tide_weather-0.1.0.jar` (37,626 bytes, SHA-256
+`8FE4F6D3D64AD4BC9D641804AD3C494877465B1B220FE6D311FEAA367ECDDAC6`):
+
+- 22 file entries, **no nested `.jar`/`.zip`**, **no `com/li64/tide` classes** and no original Tide
+  Climate Gauge assets or Tide jar. The only Tide-namespace files are TideWeather's own recoloured
+  HUD icon (`assets/tide/.../local_weather_gauge.png`) and additive tag
+  (`data/tide/tags/item/informational.json`).
+- Legal documents bundled in the jar and byte-identical to the repository copies:
+  `META-INF/LICENSE` (MPL-2.0), `META-INF/TEMPLATE_LICENSE.txt` (MIT template notice),
+  `META-INF/THIRD_PARTY_NOTICES.md`, and `META-INF/licenses/Tide-2/LICENSE.txt`.
+- `META-INF/neoforge.mods.toml` declares `license="MPL-2.0"`, `displayURL` and `issueTrackerURL`
+  point to the source repository, and the description carries Open-Meteo (CC BY 4.0) and ipwho.is
+  attribution. The in-game tooltip carries the credit line.
+- Compared with the tested build, the only changes are the four added legal files and the metadata
+  fields above; compiled classes, textures, lang strings and data are unchanged.
+
+The jar is built by `build.gradle`'s `processResources` block, so these files are included on every
+subsequent build rather than only patched into one artifact.

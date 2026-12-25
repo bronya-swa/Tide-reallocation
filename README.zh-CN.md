@@ -88,4 +88,6 @@ mod jar 输出到 `build/libs/`。`gradlew.bat runClient` 可启动开发客户�
 本项目代码采用 Mozilla Public License 2.0（MPL-2.0），见 `LICENSE`。
 Tide-2 由其作者以 MPL-2.0 许可开发。NeoForge MDK 模板声明保留在 `TEMPLATE_LICENSE.txt` 中。Tide 归属说明与改色贴图来源见 `THIRD_PARTY_NOTICES.md`。
 
+分发的 `tide_weather-0.1.0.jar` 还在 `META-INF/` 内附带了 `LICENSE`、`TEMPLATE_LICENSE.txt`、`THIRD_PARTY_NOTICES.md` 和 `licenses/Tide-2/LICENSE.txt` 的副本；mod 元数据也声明了 `license="MPL-2.0"` 并给出源码仓库链接。
+
 开放前检查记录见 [OPEN_SOURCE_ASSESSMENT.md](OPEN_SOURCE_ASSESSMENT.md)。

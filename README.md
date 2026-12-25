@@ -123,4 +123,8 @@ Project code is licensed under the Mozilla Public License 2.0 (MPL-2.0); see `LI
 Tide-2 is developed by its authors under MPL-2.0. The NeoForge MDK template notice is preserved in
 `TEMPLATE_LICENSE.txt`. See `THIRD_PARTY_NOTICES.md` for Tide attribution and modified artwork.
 
+The distributed `tide_weather-0.1.0.jar` bundles copies of `LICENSE`, `TEMPLATE_LICENSE.txt`,
+`THIRD_PARTY_NOTICES.md` and `licenses/Tide-2/LICENSE.txt` under `META-INF/`. Its mod metadata also
+declares `license="MPL-2.0"` and links to the source repository.
+
 The pre-publication review is in [OPEN_SOURCE_ASSESSMENT.md](OPEN_SOURCE_ASSESSMENT.md).
