@@ -2,7 +2,7 @@
 
 ## Tide 2.1.1
 
-- File: `libs/tide-neoforge-1.21.1-2.1.1.jar` (unmodified upstream binary; used as a compile-only/local-runtime dependency)
+- Status: runtime/compile dependency only. **The Tide jar is not bundled or redistributed in this repository** (removed from history on 2026-12-25). For local builds place the upstream jar at `libs/tide-neoforge-1.21.1-2.1.1.jar`; that path is git-ignored.
 - Project: [Tide-2](https://github.com/Lightning-64/Tide-2)
 - Author: **Lightning64** (from the jar's `META-INF/neoforge.mods.toml`), with Tide-2 contributors
 - Source code: [Tide-2 at commit 8775eca](https://github.com/Lightning-64/Tide-2/tree/8775eca487d8abe63e7331e832c5ac3d035836aa) (`main` snapshot checked 2026-12-25; the repository has no tagged 2.1.1 release)
@@ -10,7 +10,7 @@
   - Full MPL-2.0 text: [`LICENSE`](LICENSE) (project also uses MPL-2.0)
   - Preserved copy of Tide's upstream `LICENSE.txt`: [`licenses/Tide-2/LICENSE.txt`](licenses/Tide-2/LICENSE.txt)
   - Upstream license file: https://github.com/Lightning-64/Tide-2/blob/main/LICENSE.txt
-- SHA-256 of bundled jar: `F7C4592C593901CF14DE8FC24E9252FD1A959E6559964CE128BC8E2C8660C8CA`
+- SHA-256 of the upstream 2.1.1 jar used for local verification (not included in the repository): `F7C4592C593901CF14DE8FC24E9252FD1A959E6559964CE128BC8E2C8660C8CA`
 - No standalone copyright line was found in the jar metadata or upstream `LICENSE.txt`; the author metadata and the MPL-2.0 license text are retained above unmodified.
 
 TideWeather is an unofficial addon. It is not affiliated with or endorsed by the Tide authors.

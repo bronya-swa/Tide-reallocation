@@ -14,7 +14,7 @@ at the player's approximate location.
 - Java 21
 - Minecraft 1.21.1
 - NeoForge 21.1.268
-- Tide 2.1.1 (MPL-2.0); a copy for compilation is in `libs/`
+- Tide 2.1.1 (MPL-2.0), installed separately in Minecraft. For local builds, copy `tide-neoforge-1.21.1-2.1.1.jar` into `libs/` (git-ignored; not redistributed).
 
 Intended scope: the local single-player client (integrated server). Dedicated servers and LAN
 clients without the mod are not supported.
@@ -116,6 +116,6 @@ The mod jar is written to `build/libs/`. `gradlew.bat runClient` starts a develo
 
 Project code is licensed under the Mozilla Public License 2.0 (MPL-2.0); see `LICENSE`.
 Tide-2 is developed by its authors under MPL-2.0. The NeoForge MDK template notice is preserved in
-`TEMPLATE_LICENSE.txt`. See `THIRD_PARTY_NOTICES.md` for the bundled Tide jar and modified artwork.
+`TEMPLATE_LICENSE.txt`. See `THIRD_PARTY_NOTICES.md` for Tide attribution and modified artwork.
 
 The pre-publication review is in [OPEN_SOURCE_ASSESSMENT.md](OPEN_SOURCE_ASSESSMENT.md).

@@ -38,3 +38,6 @@ run/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+
+### Local-only build dependency (Tide jar is not redistributed) ###
+libs/

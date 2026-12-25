@@ -12,7 +12,7 @@ TideWeather 是一个面向 Minecraft 1.21.1 的**非官方、仅客户端** Neo
 - Java 21
 - Minecraft 1.21.1
 - NeoForge 21.1.268
-- Tide 2.1.1（MPL-2.0）；`libs/` 中随仓库提供一份用于编译的副本
+- Tide 2.1.1（MPL-2.0），单独安装在 Minecraft 中；本地构建时请把 `tide-neoforge-1.21.1-2.1.1.jar` 放入 `libs/`（被 git 忽略，不随仓库分发）
 
 适用范围：本机单人客户端（集成服务器）。不支持专用服务器，也不支持未安装本 mod 的多人客户端。
 
@@ -84,6 +84,6 @@ mod jar 输出到 `build/libs/`。`gradlew.bat runClient` 可启动开发客户�
 ## 许可证
 
 本项目代码采用 Mozilla Public License 2.0（MPL-2.0），见 `LICENSE`。
-Tide-2 由其作者以 MPL-2.0 许可开发。NeoForge MDK 模板声明保留在 `TEMPLATE_LICENSE.txt` 中。随仓库附带的 Tide jar 与改色贴图见 `THIRD_PARTY_NOTICES.md`。
+Tide-2 由其作者以 MPL-2.0 许可开发。NeoForge MDK 模板声明保留在 `TEMPLATE_LICENSE.txt` 中。Tide 归属说明与改色贴图来源见 `THIRD_PARTY_NOTICES.md`。
 
 开放前检查记录见 [OPEN_SOURCE_ASSESSMENT.md](OPEN_SOURCE_ASSESSMENT.md)。

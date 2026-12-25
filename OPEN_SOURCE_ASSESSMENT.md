@@ -2,7 +2,7 @@
 
 Date: 2026-12-25
 Repository: `bronya-swa/TideWeather-for-1.21.1-neoforge` (currently **private**, `main`)
-Scope: content already pushed to `main` up to and including the localization update (`48462f0`), plus the documentation/attribution changes in this commit.
+Scope: current `main` tree after the 2026-12-25 history cleanup (Tide jar removed from git history), including documentation/attribution changes.
 
 ## Verdict
 
@@ -16,15 +16,15 @@ IPWhois.io terms question and keep the Open-Meteo attribution in every distribut
 | Item | Status |
 | --- | --- |
 | Project source | MPL-2.0 (`LICENSE` copied from the MPL-2.0 text); project files carry no conflicting license. |
-| Tide 2.1.1 binary in `libs/` | Unmodified upstream jar (`SHA-256 F7C4592C…C60C8CA`), MPL-2.0. `THIRD_PARTY_NOTICES.md` names the project, license, source URL and hash. The full MPL text is included. Keeping that notice and the public source link is required while the jar is redistributed. |
+| Tide 2.1.1 dependency | **Not redistributed**: the Tide jar was removed from the tracked tree and rewritten out of all branch history. TideWeather only uses its public API and includes attribution/license/source notices for Tide. Local builds expect the user's own unmodified jar at `libs/tide-neoforge-1.21.1-2.1.1.jar` (git-ignored). |
 | Recoloured item/HUD artwork | Derived from Tide's MPL-2.0 Climate Gauge textures; provenance and the fact that they are modified are recorded in `THIRD_PARTY_NOTICES.md`. Project is distributed under MPL-2.0, so the derivative stays under the same license. |
 | Tide API usage | Public classes only (`AbstractInformationalItem`, `InformationalItem`, `Tide.CLIENT_CONFIG`), Tide item tag and creative-tab key. No Tide source was copied; no Mixin/reflection is used. |
 | NeoForge MDK template | MIT notice retained in `TEMPLATE_LICENSE.txt`. Gradle wrapper jar is the standard Gradle wrapper and carries its own `META-INF/LICENSE`. |
-| Game assets / decompiled code | None committed. `build/`, `run/`, `.gradle/` and the NeoForge artifacts are ignored by `.gitignore`; only the Tide mod jar and the small gradient wrapper jar are tracked binaries. |
+| Game assets / decompiled code | None committed. `build/`, `run/`, `.gradle/`, `libs/` and the NeoForge artifacts are ignored by `.gitignore`; only the small Gradle wrapper jar remains a tracked binary. |
 
 ## 2. Repository content and secrets — PASS
 
-- Tracked tree is 30 files: own Java/resources, three docs/licence files, Gradle wrapper and `libs/tide-neoforge-1.21.1-2.1.1.jar`.
+- Tracked tree contains only own Java/resources, docs/licence files, Gradle wrapper and templates; **no Tide jar or other third-party mod binary**. The provider date/source notes above are retained for attribution only.
 - No Minecraft client/server jar, no extracted Mojang assets, no decompiled Minecraft source, no worlds, no logs, no config files with local data.
 - Scan of every reachable commit for token/private-key/AWS-key patterns found no matches.
 - No credentials are embedded in source, README or history. `gh auth` stores the maintainer credential outside the repository.
