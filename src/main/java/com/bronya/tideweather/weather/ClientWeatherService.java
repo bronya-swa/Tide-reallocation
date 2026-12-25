@@ -45,7 +45,7 @@ public final class ClientWeatherService {
     private static final String WEATHER_URL_FORMAT =
             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m&temperature_unit=celsius&timezone=auto";
     private static final String USER_AGENT =
-            "TideWeather/0.1.0 (+https://github.com/bronya-swa/TideWeather-for-1.21.1-neoforge)";
+            "TideWeather/0.1.0 (+https://github.com/bronya-swa/Tide-reallocation)";
 
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(6);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);

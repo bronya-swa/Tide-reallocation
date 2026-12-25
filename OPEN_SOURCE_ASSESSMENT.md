@@ -1,7 +1,7 @@
 # Open-source release assessment
 
 Date: 2026-12-25
-Repository: `bronya-swa/TideWeather-for-1.21.1-neoforge` (currently **private**, `main`)
+Repository: `bronya-swa/Tide-reallocation` (currently **private**, `main`)
 Scope: current `main` tree after the 2026-12-25 history cleanup (Tide jar removed from git history), documentation/attribution changes, and replacement of ipwho.is with FreeIPAPI + DB-IP attribution.
 
 ## Verdict
@@ -77,8 +77,8 @@ As of 2026-12-25, `WeatherConfig.autoLocate` defaults to **false** and the gener
 
 ## 8. Release jar packaging check (2026-12-25, after provider replacement)
 
-Verified the repacked artifact `build/libs/tide_weather-0.1.0.jar` (45,872 bytes, SHA-256
-`6EE3AD7883B3AE4BA77452003780E83302DD0CED83B77F2A9850F6B584053D82`):
+Verified the repacked artifact `build/libs/tide_weather-0.1.0.jar` (45,850 bytes, SHA-256
+`720856E07FA810F4C1EA6BBBE08BDEFBC910DB3B5DFB7E5A92BADFE96EEEF51B`):
 
 - 23 file entries including the in-game config screen class, **no nested `.jar`/`.zip`**, **no `com/li64/tide` classes** and no original Tide
   Climate Gauge assets or Tide jar. The only Tide-namespace files are TideWeather's own recoloured HUD
