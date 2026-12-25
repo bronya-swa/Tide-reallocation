@@ -1,0 +1,80 @@
+package com.bronya.tideweather.config;
+
+import com.bronya.tideweather.TideWeather;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.neoforged.fml.loading.FMLPaths;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/**
+ * Tiny JSON config for the client weather service.
+ *
+ * <p>File location: {@code <game>/config/tide_weather-client.json}. This class deliberately
+ * uses Gson directly instead of the NeoForge config system so the few user-facing options
+ * remain easy to inspect and edit by hand.</p>
+ */
+public final class WeatherConfig {
+    private static final Gson GSON = new GsonBuilder()
+            .setPrettyPrinting()
+            .serializeNulls()
+            .disableHtmlEscaping()
+            .create();
+
+    /**
+     * Resolve the user's approximate location from their public IP at startup.
+     * Set to false and fill in latitude/longitude to pin a location manually.
+     */
+    public boolean autoLocate = true;
+
+    /** Manual latitude in degrees (-90..90). Only used when {@link #autoLocate} is false. */
+    public Double latitude = null;
+
+    /** Manual longitude in degrees (-180..180). Only used when {@link #autoLocate} is false. */
+    public Double longitude = null;
+
+    /** How often to re-fetch the temperature, in minutes (clamped to 1..1440). */
+    public int refreshMinutes = 15;
+
+    private WeatherConfig() {
+    }
+
+    public static WeatherConfig loadOrCreate() {
+        Path path = configPath();
+        try {
+            if (Files.notExists(path)) {
+                WeatherConfig defaults = new WeatherConfig();
+                save(path, defaults);
+                TideWeather.LOGGER.info("Created default TideWeather config at {}", path);
+                return defaults;
+            }
+
+            String json = Files.readString(path, StandardCharsets.UTF_8);
+            WeatherConfig loaded = GSON.fromJson(json, WeatherConfig.class);
+            if (loaded == null) loaded = new WeatherConfig();
+            loaded.normalize();
+            return loaded;
+        } catch (Exception exception) {
+            TideWeather.LOGGER.warn("Could not read {}; using built-in defaults: {}",
+                    path, exception.toString());
+            return new WeatherConfig();
+        }
+    }
+
+    private static void save(Path path, WeatherConfig config) throws IOException {
+        Files.createDirectories(path.getParent());
+        Files.writeString(path, GSON.toJson(config), StandardCharsets.UTF_8);
+    }
+
+    private void normalize() {
+        if (refreshMinutes < 1) refreshMinutes = 1;
+        if (refreshMinutes > 1440) refreshMinutes = 1440;
+    }
+
+    public static Path configPath() {
+        return FMLPaths.CONFIGDIR.get().resolve("tide_weather-client.json");
+    }
+}

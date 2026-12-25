@@ -91,3 +91,11 @@ TideWeather, a client-side addon for Tide that shows the real-world local temper
 # stop your mod loading on the server for example.
 #[features.${mod_id}]
 #openGLVersion="[3.2,)"
+
+# Tide supplies the informational-item GUI pipeline and the item base classes.
+[[dependencies.${mod_id}]]
+    modId="tide"
+    type="required"
+    versionRange="[2.1.1,)"
+    ordering="AFTER"
+    side="CLIENT"

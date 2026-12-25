@@ -1,0 +1,276 @@
+package com.bronya.tideweather.weather;
+
+import com.bronya.tideweather.TideWeather;
+import com.bronya.tideweather.config.WeatherConfig;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Locale;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * Client-side service that fetches the player's approximate real-world location
+ * and the current outdoor temperature.
+ *
+ * <p>The service owns one daemon worker thread. It never blocks the render thread and it
+ * only performs network I/O from the worker thread; game code reads the immutable
+ * {@link #snapshot()} instead.</p>
+ *
+ * <p>This is intentionally a client-only singleton: single-player worlds use an integrated
+ * server in the same JVM, so Tide's server-side {@code InformationalItem.getResult} can read
+ * this static snapshot directly without a custom network packet.</p>
+ */
+public final class ClientWeatherService {
+    /** Free IP geolocation endpoint; returns approximate city-level coordinates. */
+    private static final String GEOLOCATION_URL = "https://ipwho.is/";
+    /** Free weather endpoint (no API key). %s values are latitude and longitude. */
+    private static final String WEATHER_URL_FORMAT =
+            "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m&temperature_unit=celsius&timezone=auto";
+    private static final String USER_AGENT =
+            "TideWeather/0.1.0 (+https://github.com/bronya-swa/TideWeather-for-1.21.1-neoforge)";
+
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(6);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+    private static final int MIN_REFRESH_MINUTES = 1;
+    private static final int MAX_REFRESH_MINUTES = 1440;
+    private static final long RETRY_DELAY_MINUTES = 1;
+
+    private static final HttpClient HTTP = HttpClient.newBuilder()
+            .connectTimeout(CONNECT_TIMEOUT)
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
+
+    /** One daemon thread so an in-flight request can never keep the game process alive. */
+    private static final ScheduledExecutorService EXECUTOR = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "tide-weather-network");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    private static final AtomicBoolean STARTED = new AtomicBoolean(false);
+    private static final AtomicReference<WeatherSnapshot> SNAPSHOT =
+            new AtomicReference<>(WeatherSnapshot.locating());
+
+    private static volatile WeatherConfig config;
+    private static volatile Double latitude;
+    private static volatile Double longitude;
+    private static volatile String locationName = "";
+
+    private ClientWeatherService() {
+        // Utility class.
+    }
+
+    /** Lifecycle of the weather value shown by the item. */
+    public enum Status {
+        /** Resolving the approximate location from the public IP. */
+        LOCATING,
+        /** Location is known; waiting for the weather service response. */
+        FETCHING,
+        /** A valid temperature is available. */
+        READY,
+        /** No value has been fetched yet (invalid config or network failure). */
+        UNAVAILABLE
+    }
+
+    /**
+     * Immutable snapshot read by the game thread. {@code temperatureCelsius} is only
+     * meaningful when {@code status == READY}.
+     */
+    public record WeatherSnapshot(Status status, float temperatureCelsius) {
+        public static WeatherSnapshot locating() {
+            return new WeatherSnapshot(Status.LOCATING, Float.NaN);
+        }
+
+        public static WeatherSnapshot fetching() {
+            return new WeatherSnapshot(Status.FETCHING, Float.NaN);
+        }
+
+        public static WeatherSnapshot unavailable() {
+            return new WeatherSnapshot(Status.UNAVAILABLE, Float.NaN);
+        }
+    }
+
+    /** Thread-safe, non-blocking read of the latest value. */
+    public static WeatherSnapshot snapshot() {
+        return SNAPSHOT.get();
+    }
+
+    /** Starts the background refresh loop. Safe to call more than once. */
+    public static void start() {
+        if (!STARTED.compareAndSet(false, true)) return;
+
+        try {
+            config = WeatherConfig.loadOrCreate();
+            TideWeather.LOGGER.info(
+                    "TideWeather weather service started (autoLocate={}, refreshMinutes={})",
+                    config.autoLocate, config.refreshMinutes
+            );
+            // Run the blocking HTTP work on our own daemon thread, never on the client thread.
+            EXECUTOR.execute(ClientWeatherService::refreshNow);
+        } catch (Throwable throwable) {
+            TideWeather.LOGGER.error("TideWeather could not start the weather service", throwable);
+            SNAPSHOT.set(WeatherSnapshot.unavailable());
+        }
+    }
+
+    /**
+     * One refresh attempt. On failure the previous READY value (if any) is kept so the
+     * HUD does not flicker; if there was no value yet, the status becomes UNAVAILABLE.
+     */
+    private static void refreshNow() {
+        boolean success = false;
+        try {
+            Double lat = latitude;
+            Double lon = longitude;
+
+            if (!isValidCoordinates(lat, lon)) {
+                // No resolved location in memory yet: try to resolve it again.
+                if (SNAPSHOT.get().status() != Status.READY) {
+                    SNAPSHOT.set(WeatherSnapshot.locating());
+                }
+
+                if (config.autoLocate) {
+                    GeoPoint point = locate();
+                    latitude = lat = point.latitude();
+                    longitude = lon = point.longitude();
+                    locationName = point.name();
+                } else if (isValidCoordinates(config.latitude, config.longitude)) {
+                    latitude = lat = config.latitude;
+                    longitude = lon = config.longitude;
+                    locationName = "manual coordinates";
+                } else {
+                    throw new IOException(
+                            "autoLocate=false but latitude/longitude are missing or invalid in the config file");
+                }
+            }
+
+            if (SNAPSHOT.get().status() != Status.READY) {
+                SNAPSHOT.set(WeatherSnapshot.fetching());
+            }
+
+            float temperature = fetchTemperature(lat, lon);
+            SNAPSHOT.set(new WeatherSnapshot(Status.READY, temperature));
+            success = true;
+            TideWeather.LOGGER.info(
+                    "TideWeather refreshed real-world temperature: {} C ({})",
+                    temperature, locationName
+            );
+        } catch (Exception exception) {
+            TideWeather.LOGGER.warn("TideWeather weather update failed: {}", exception.toString());
+            if (SNAPSHOT.get().status() != Status.READY) {
+                SNAPSHOT.set(WeatherSnapshot.unavailable());
+            }
+        } finally {
+            WeatherConfig currentConfig = config;
+            int refreshMinutes = currentConfig == null ? 15 : currentConfig.refreshMinutes;
+            long delayMinutes = success
+                    ? Math.max(MIN_REFRESH_MINUTES, Math.min(MAX_REFRESH_MINUTES, refreshMinutes))
+                    : RETRY_DELAY_MINUTES;
+            EXECUTOR.schedule(ClientWeatherService::refreshNow, delayMinutes, TimeUnit.MINUTES);
+        }
+    }
+
+    /**
+     * Resolves approximate coordinates from the public IP.
+     * Only latitude/longitude/city are kept in memory; the IP address in the response is ignored.
+     */
+    private static GeoPoint locate() throws IOException, InterruptedException {
+        JsonObject json = fetchJson(GEOLOCATION_URL);
+        if (!json.has("success") || !json.get("success").getAsBoolean()) {
+            String message = json.has("message") ? json.get("message").getAsString() : "unknown error";
+            throw new IOException("ipwho.is geolocation failed: " + message);
+        }
+
+        double lat = requiredDouble(json, "latitude");
+        double lon = requiredDouble(json, "longitude");
+        if (!isValidCoordinates(lat, lon)) {
+            throw new IOException("ipwho.is returned invalid coordinates");
+        }
+        String city = json.has("city") && !json.get("city").isJsonNull()
+                ? json.get("city").getAsString()
+                : "unknown location";
+        return new GeoPoint(lat, lon, city);
+    }
+
+    /** Fetches the current 2 m air temperature in degrees Celsius from Open-Meteo. */
+    private static float fetchTemperature(double lat, double lon) throws IOException, InterruptedException {
+        String url = String.format(Locale.ROOT, WEATHER_URL_FORMAT, lat, lon);
+        JsonObject root = fetchJson(url);
+        JsonObject current = root.getAsJsonObject("current");
+        if (current == null) {
+            throw new IOException("Open-Meteo response has no 'current' object");
+        }
+
+        JsonElement temperatureElement = current.get("temperature_2m");
+        if (temperatureElement == null || temperatureElement.isJsonNull()) {
+            throw new IOException("Open-Meteo response has no current temperature_2m");
+        }
+
+        double temperature = temperatureElement.getAsDouble();
+        // Sanity range: reject obviously broken payloads rather than displaying them.
+        if (!Double.isFinite(temperature) || temperature < -120.0 || temperature > 60.0) {
+            throw new IOException("Open-Meteo returned an out-of-range temperature: " + temperature);
+        }
+        return (float) temperature;
+    }
+
+    /** Small JSON-over-HTTP helper with a short timeout and no redirects to non-HTTP schemes. */
+    private static JsonObject fetchJson(String url) throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                .timeout(REQUEST_TIMEOUT)
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", "application/json")
+                .GET()
+                .build();
+
+        HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new IOException("HTTP " + response.statusCode() + " from " + URI.create(url).getHost());
+        }
+
+        try {
+            JsonElement parsed = JsonParser.parseString(response.body());
+            if (!parsed.isJsonObject()) {
+                throw new IOException("JSON root is not an object from " + URI.create(url).getHost());
+            }
+            return parsed.getAsJsonObject();
+        } catch (RuntimeException parseError) {
+            throw new IOException("Invalid JSON from " + URI.create(url).getHost(), parseError);
+        }
+    }
+
+    private static double requiredDouble(JsonObject object, String field) throws IOException {
+        JsonElement element = object.get(field);
+        if (element == null || element.isJsonNull()) {
+            throw new IOException("Missing field '" + field + "' in response");
+        }
+        try {
+            return element.getAsDouble();
+        } catch (RuntimeException error) {
+            throw new IOException("Field '" + field + "' is not numeric", error);
+        }
+    }
+
+    /** Validates latitude/longitude, allowing null to mean "not set". */
+    private static boolean isValidCoordinates(Double lat, Double lon) {
+        return lat != null && lon != null
+                && Double.isFinite(lat) && Double.isFinite(lon)
+                && lat >= -90.0 && lat <= 90.0
+                && lon >= -180.0 && lon <= 180.0;
+    }
+
+    private record GeoPoint(double latitude, double longitude, String name) {
+    }
+}

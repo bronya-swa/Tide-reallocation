@@ -123,6 +123,12 @@ configurations {
 }
 
 dependencies {
+    // Tide 2.1.1 is used only at compile time (and in local dev runs); it is a separate runtime dependency.
+    // FileCollection is required here: a bare File is not a valid Gradle dependency notation.
+    def tideJar = files('libs/tide-neoforge-1.21.1-2.1.1.jar')
+    compileOnly tideJar
+    localRuntime tideJar
+
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"
@@ -158,6 +164,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_name               : mod_name,
             mod_license            : mod_license,
             mod_version            : mod_version,
+            tide_version_range     : tide_version_range,
     ]
     inputs.properties replaceProperties
     expand replaceProperties
