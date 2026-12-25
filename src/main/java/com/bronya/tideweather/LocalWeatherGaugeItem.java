@@ -61,11 +61,19 @@ public class LocalWeatherGaugeItem extends AbstractInformationalItem {
      */
     @Override
     public Component parseResult(String result) {
+        // Defensive branches: the value normally comes from our own getResult(), but a null or
+        // malformed value must never crash Tide's client-side packet handler with an NPE/NFE.
+        if (result == null || RESULT_UNAVAILABLE.equals(result)) {
+            return Component.translatable("message.tide_weather.unavailable");
+        }
         if (RESULT_LOCATING.equals(result)) return Component.translatable("message.tide_weather.locating");
         if (RESULT_FETCHING.equals(result)) return Component.translatable("message.tide_weather.fetching");
-        if (RESULT_UNAVAILABLE.equals(result)) return Component.translatable("message.tide_weather.unavailable");
 
-        return Component.literal(Float.parseFloat(result) + (useFahrenheit() ? "°F" : "°C"));
+        try {
+            return Component.literal(Float.parseFloat(result) + (useFahrenheit() ? "°F" : "°C"));
+        } catch (NumberFormatException malformedValue) {
+            return Component.translatable("message.tide_weather.unavailable");
+        }
     }
 
     /**
@@ -73,7 +81,7 @@ public class LocalWeatherGaugeItem extends AbstractInformationalItem {
      * same unit. Guard against early calls before Tide has initialised its config.
      */
     private static boolean useFahrenheit() {
-        return Tide.CLIENT_CONFIG != null && Tide.CLIENT_CONFIG.journal.useFahrenheit;
+        return Tide.CLIENT_CONFIG != null && Tide.CLIENT_CONFIG.journal != null && Tide.CLIENT_CONFIG.journal.useFahrenheit;
     }
 
     /** Same refresh period as Tide's Climate Gauge: 5 ticks (about 0.25 s at 20 TPS). */
