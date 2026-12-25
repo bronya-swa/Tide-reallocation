@@ -8,8 +8,7 @@ Scope: current `main` tree after the 2026-12-25 history cleanup (Tide jar remove
 
 **Conditional pass.** The code, artwork and dependency provenance are compatible with MPL-2.0 and the
 repository contains no Mojang assets, decompiled Minecraft code, credentials or official-branding
-claims. Before making the repository public or promoting it beyond personal use, resolve the
-IPWhois.io terms question and keep the Open-Meteo attribution in every distributed build.
+claims. IPWhois.io geolocation is now **opt-in by default** (`autoLocate: false`, null coordinates = no network requests). This mitigates the IPWhois.io terms ambiguity for default installs; review those terms again before high-volume promotion and keep the Open-Meteo attribution in every distributed build.
 
 ## 1. License and provenance — PASS
 
@@ -45,15 +44,15 @@ IPWhois.io terms question and keep the Open-Meteo attribution in every distribut
 - Endpoint used: `https://ipwho.is/` (keyless), once per launch.
 - Documentation/pricing: free endpoint is advertised as "No signup, no API key required", 1,000 requests/day per client IP, commercial use allowed.
 - The IPWhois.io Terms of Service page, however, says under "User Obligations": "Register using a valid corporate or personal email" and describes personal/internal-business use. That wording is inconsistent with the no-signup promise.
-- A fork or public release that is widely promoted could therefore face a policy question about access/registration. This is a terms risk, not a copyright/DMCA risk. Mitigations already present: auto-location can be disabled in config (manual coordinates); the provider is isolated behind two private methods in `ClientWeatherService` and can be swapped in one file.
-- Recommended action: before public promotion, either (a) accept and document the free-endpoint terms after checking with IPWhois.io, (b) make IP auto-location opt-in/default off, or (c) replace IP geolocation with another provider. Do not claim IPWhois.io endorses the project.
+- A fork or public release that is widely promoted could therefore face a policy question about access/registration. This is a terms risk, not a copyright/DMCA risk. Mitigation applied: **`autoLocate` defaults to false** and with null coordinates no IP-geolocation or weather request is sent at all; the user must explicitly opt in (or configure manual coordinates). The provider is isolated behind two private methods in `ClientWeatherService` and can be swapped in one file.
+- Mitigation applied: auto-location is now opt-in and the default config sends no request. Before high-volume public promotion, either (a) re-check and document the free-endpoint terms with ipwho.is, or (b) replace the provider. Do not claim IPWhois.io endorses the project.
 
 ## 4. Privacy — LOW RISK, documented
 
-- Sends the client's public IP implicitly to `ipwho.is`; reads only latitude/longitude/city from the response and ignores the returned IP.
+- Only after auto-location is enabled does the client send its public IP implicitly to `ipwho.is`; reads only latitude/longitude/city from the response and ignores the returned IP. The default config (`autoLocate: false`, null coordinates) sends no IP-geolocation or weather request.
 - Sends city-level coordinates (4-decimal rounding) to Open-Meteo; no account identifiers, no game player names, no UUIDs.
-- No IP or geolocation response is persisted to config; city and temperature are written to the normal Minecraft log at INFO (`TideWeather refreshed real-world temperature: ... (City)`).
-- Manual coordinates mode (`autoLocate: false`) removes the IP geolocation request.
+- No IP or geolocation response is persisted to config. The city name and real temperature are logged only at **DEBUG** level (`TideWeather refreshed real-world temperature: ... (City)`), disabled by default, not at INFO; a normal shared log does not expose them.
+- Default configuration (`autoLocate: false`, null coordinates) sends no network request. **`autoLocate: false` is not an offline mode:** manual coordinates mode (`autoLocate: false` with latitude/longitude filled) sends only the weather request (including those coordinates) to Open-Meteo and removes only the IP geolocation request.
 - README discloses all of the above.
 
 ## 5. Content and trademark — PASS
@@ -64,7 +63,11 @@ IPWhois.io terms question and keep the Open-Meteo attribution in every distribut
 
 ## 6. Remaining actions before switching the repository to public
 
-1. Decide the IPWhois.io question above (accept/check terms, make auto-locate opt-in, or swap provider).
+1. IPWhois.io terms: auto-locate is now opt-in/default off (mitigation applied). Before high-volume public promotion, re-check the terms or swap provider; do not claim endorsement.
 2. Confirm the Open-Meteo attribution/credit line is acceptable in the shipped jar (already added to item tooltip in this revision) and keep the non-commercial limit in mind for future builds.
 3. Keep `LICENSE`, `TEMPLATE_LICENSE.txt` and `THIRD_PARTY_NOTICES.md` in the public tree; do not remove or rewrite the MPL notices when publishing releases.
 4. Re-run this checklist after any new dependency or asset is added.
+
+## 8. Network opt-in default update
+
+As of 2026-12-25, `WeatherConfig.autoLocate` defaults to **false** and the generated default config has null coordinates. With that default the client sends **no** IP geolocation request and **no** weather request; `ClientWeatherService` stays idle. The user must explicitly set `"autoLocate": true` (and restart) to enable IP geolocation + weather, or fill manual `latitude`/`longitude` to enable only the weather request.

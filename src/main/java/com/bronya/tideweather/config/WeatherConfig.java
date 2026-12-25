@@ -25,10 +25,14 @@ public final class WeatherConfig {
             .create();
 
     /**
-     * Resolve the user's approximate location from their public IP at startup.
-     * Set to false and fill in latitude/longitude to pin a location manually.
+     * Opt in to resolving the user's approximate location from their public IP at startup.
+     *
+     * <p>Defaults to <strong>false</strong>. While false (and with no manual coordinates) the
+     * client sends no IP-geolocation or weather request at all. Set this to true to enable both
+     * the IP geolocation request and the weather request, or leave it false and provide manual
+     * latitude/longitude below for weather-only requests. Restart the game after editing.</p>
      */
-    public boolean autoLocate = true;
+    public boolean autoLocate = false;
 
     /** Manual latitude in degrees (-90..90). Only used when {@link #autoLocate} is false. */
     public Double latitude = null;

@@ -28,6 +28,10 @@ import java.util.concurrent.atomic.AtomicReference;
  * only performs network I/O from the worker thread; game code reads the immutable
  * {@link #snapshot()} instead.</p>
  *
+ * <p><strong>Network access is opt-in.</strong> {@link WeatherConfig#autoLocate} defaults to
+ * false; with no manual coordinates the service makes no IP-geolocation or weather request and
+ * remains idle. The user must enable auto-locate or supply coordinates in the config file.</p>
+ *
  * <p>This is intentionally a client-only singleton: single-player worlds use an integrated
  * server in the same JVM, so Tide's server-side {@code InformationalItem.getResult} can read
  * this static snapshot directly without a custom network packet.</p>
@@ -61,7 +65,7 @@ public final class ClientWeatherService {
 
     private static final AtomicBoolean STARTED = new AtomicBoolean(false);
     private static final AtomicReference<WeatherSnapshot> SNAPSHOT =
-            new AtomicReference<>(WeatherSnapshot.locating());
+            new AtomicReference<>(WeatherSnapshot.unavailable());
 
     private static volatile WeatherConfig config;
     private static volatile Double latitude;
@@ -136,12 +140,11 @@ public final class ClientWeatherService {
             Double lon = longitude;
 
             if (!isValidCoordinates(lat, lon)) {
-                // No resolved location in memory yet: try to resolve it again.
-                if (SNAPSHOT.get().status() != Status.READY) {
-                    SNAPSHOT.set(WeatherSnapshot.locating());
-                }
-
+                // No resolved location in memory yet: resolve one only when the user opted in.
                 if (config.autoLocate) {
+                    if (SNAPSHOT.get().status() != Status.READY) {
+                        SNAPSHOT.set(WeatherSnapshot.locating());
+                    }
                     GeoPoint point = locate();
                     latitude = lat = point.latitude();
                     longitude = lon = point.longitude();
@@ -151,8 +154,13 @@ public final class ClientWeatherService {
                     longitude = lon = config.longitude;
                     locationName = "manual coordinates";
                 } else {
-                    throw new IOException(
-                            "autoLocate=false but latitude/longitude are missing or invalid in the config file");
+                    // Default state: no location source is configured. Send no network request and
+                    // stay idle until the user edits the config file and restarts the game.
+                    SNAPSHOT.set(WeatherSnapshot.unavailable());
+                    TideWeather.LOGGER.info(
+                            "TideWeather is idle: no network requests are sent. Set autoLocate=true for IP-based location or provide latitude/longitude in {} (restart required).",
+                            WeatherConfig.configPath());
+                    return;
                 }
             }
 
@@ -163,7 +171,9 @@ public final class ClientWeatherService {
             float temperature = fetchTemperature(lat, lon);
             SNAPSHOT.set(new WeatherSnapshot(Status.READY, temperature));
             success = true;
-            TideWeather.LOGGER.info(
+            // Debug-only: the city name and real temperature could reveal a player's approximate
+            // location if the log is shared. Keep INFO logs free of both values.
+            TideWeather.LOGGER.debug(
                     "TideWeather refreshed real-world temperature: {} C ({})",
                     temperature, locationName
             );
@@ -174,11 +184,19 @@ public final class ClientWeatherService {
             }
         } finally {
             WeatherConfig currentConfig = config;
-            int refreshMinutes = currentConfig == null ? 15 : currentConfig.refreshMinutes;
-            long delayMinutes = success
-                    ? Math.max(MIN_REFRESH_MINUTES, Math.min(MAX_REFRESH_MINUTES, refreshMinutes))
-                    : RETRY_DELAY_MINUTES;
-            EXECUTOR.schedule(ClientWeatherService::refreshNow, delayMinutes, TimeUnit.MINUTES);
+            // Only reschedule when a location source is configured. With the defaults
+            // (autoLocate=false and no manual coordinates) the service stays idle and sends no
+            // further network requests.
+            boolean hasLocationSource = currentConfig != null
+                    && (currentConfig.autoLocate
+                        || isValidCoordinates(currentConfig.latitude, currentConfig.longitude));
+            if (hasLocationSource) {
+                int refreshMinutes = currentConfig.refreshMinutes;
+                long delayMinutes = success
+                        ? Math.max(MIN_REFRESH_MINUTES, Math.min(MAX_REFRESH_MINUTES, refreshMinutes))
+                        : RETRY_DELAY_MINUTES;
+                EXECUTOR.schedule(ClientWeatherService::refreshNow, delayMinutes, TimeUnit.MINUTES);
+            }
         }
     }
 
