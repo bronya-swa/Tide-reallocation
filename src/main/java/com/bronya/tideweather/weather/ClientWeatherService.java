@@ -16,8 +16,10 @@ import java.time.Duration;
 import java.util.Locale;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -30,7 +32,7 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * <p><strong>Network access is opt-in.</strong> {@link WeatherConfig#autoLocate} defaults to
  * false; with no manual coordinates the service makes no IP-geolocation or weather request and
- * remains idle. The user must enable auto-locate or supply coordinates in the config file.</p>
+ * remains idle. The user must enable auto-locate or supply coordinates in the config file or in\n * the in-game settings screen.</p>
  *
  * <p>This is intentionally a client-only singleton: single-player worlds use an integrated
  * server in the same JVM, so Tide's server-side {@code InformationalItem.getResult} can read
@@ -67,10 +69,17 @@ public final class ClientWeatherService {
     private static final AtomicReference<WeatherSnapshot> SNAPSHOT =
             new AtomicReference<>(WeatherSnapshot.unavailable());
 
+    /** Guards config/generation/snapshot hand-offs between the client and network threads. */
+    private static final Object STATE_LOCK = new Object();
+    /** Incremented whenever settings change; stale in-flight refreshes are ignored. */
+    private static final AtomicLong GENERATION = new AtomicLong();
+
     private static volatile WeatherConfig config;
     private static volatile Double latitude;
     private static volatile Double longitude;
     private static volatile String locationName = "";
+    /** Pending scheduled refresh, cancelled when settings change. */
+    private static volatile ScheduledFuture<?> scheduledRefresh;
 
     private ClientWeatherService() {
         // Utility class.
@@ -116,13 +125,13 @@ public final class ClientWeatherService {
         if (!STARTED.compareAndSet(false, true)) return;
 
         try {
-            config = WeatherConfig.loadOrCreate();
+            WeatherConfig loaded = WeatherConfig.loadOrCreate();
             TideWeather.LOGGER.info(
                     "TideWeather weather service started (autoLocate={}, refreshMinutes={})",
-                    config.autoLocate, config.refreshMinutes
+                    loaded.autoLocate, loaded.refreshMinutes
             );
             // Run the blocking HTTP work on our own daemon thread, never on the client thread.
-            EXECUTOR.execute(ClientWeatherService::refreshNow);
+            applyConfig(loaded);
         } catch (Throwable throwable) {
             TideWeather.LOGGER.error("TideWeather could not start the weather service", throwable);
             SNAPSHOT.set(WeatherSnapshot.unavailable());
@@ -130,10 +139,67 @@ public final class ClientWeatherService {
     }
 
     /**
+     * Applies settings edited in the in-game settings screen without restarting Minecraft.
+     *
+     * <p>Changes are handed over to the background worker safely: any queued refresh is
+     * cancelled, cached coordinates are discarded, and results from an in-flight refresh using
+     * the previous settings are ignored. A new refresh starts immediately if the new settings
+     * contain a location source; otherwise the service becomes idle and sends no request.</p>
+     *
+     * @param newConfig validated settings already saved to disk
+     */
+    public static void applyConfig(WeatherConfig newConfig) {
+        if (newConfig == null) return;
+
+        long generation;
+        boolean hasLocationSource;
+        synchronized (STATE_LOCK) {
+            config = newConfig;
+            generation = GENERATION.incrementAndGet();
+            ScheduledFuture<?> pending = scheduledRefresh;
+            if (pending != null) pending.cancel(false);
+            scheduledRefresh = null;
+
+            // Coordinates resolved under the previous settings must not be reused.
+            latitude = null;
+            longitude = null;
+            locationName = "";
+
+            hasLocationSource = newConfig.autoLocate
+                    || isValidCoordinates(newConfig.latitude, newConfig.longitude);
+            if (!hasLocationSource) {
+                SNAPSHOT.set(WeatherSnapshot.unavailable());
+            } else {
+                // IP geolocation starts with LOCATING; manual coordinates go straight to FETCHING.
+                SNAPSHOT.set(newConfig.autoLocate ? WeatherSnapshot.locating() : WeatherSnapshot.fetching());
+            }
+        }
+
+        if (!hasLocationSource) {
+            TideWeather.LOGGER.info(
+                    "TideWeather is idle: no network requests are sent. Enable auto-locate or enter manual coordinates in the settings to start."
+            );
+            return;
+        }
+
+        TideWeather.LOGGER.info(
+                "TideWeather applying settings (autoLocate={}, refreshMinutes={})",
+                newConfig.autoLocate, newConfig.refreshMinutes
+        );
+        EXECUTOR.execute(() -> refreshNow(generation));
+    }
+
+    /**
      * One refresh attempt. On failure the previous READY value (if any) is kept so the
      * HUD does not flicker; if there was no value yet, the status becomes UNAVAILABLE.
+     *
+     * @param generation the settings generation this task was started for
      */
-    private static void refreshNow() {
+    private static void refreshNow(long generation) {
+        if (generation != GENERATION.get()) return;
+        WeatherConfig activeConfig = config;
+        if (activeConfig == null) return;
+
         boolean success = false;
         try {
             Double lat = latitude;
@@ -141,36 +207,56 @@ public final class ClientWeatherService {
 
             if (!isValidCoordinates(lat, lon)) {
                 // No resolved location in memory yet: resolve one only when the user opted in.
-                if (config.autoLocate) {
-                    if (SNAPSHOT.get().status() != Status.READY) {
-                        SNAPSHOT.set(WeatherSnapshot.locating());
+                if (activeConfig.autoLocate) {
+                    synchronized (STATE_LOCK) {
+                        if (generation != GENERATION.get()) return;
+                        if (SNAPSHOT.get().status() != Status.READY) {
+                            SNAPSHOT.set(WeatherSnapshot.locating());
+                        }
                     }
                     GeoPoint point = locate();
-                    latitude = lat = point.latitude();
-                    longitude = lon = point.longitude();
-                    locationName = point.name();
-                } else if (isValidCoordinates(config.latitude, config.longitude)) {
-                    latitude = lat = config.latitude;
-                    longitude = lon = config.longitude;
-                    locationName = "manual coordinates";
+                    lat = point.latitude();
+                    lon = point.longitude();
+                    synchronized (STATE_LOCK) {
+                        if (generation != GENERATION.get()) return;
+                        latitude = lat;
+                        longitude = lon;
+                        locationName = point.name();
+                    }
+                } else if (isValidCoordinates(activeConfig.latitude, activeConfig.longitude)) {
+                    lat = activeConfig.latitude;
+                    lon = activeConfig.longitude;
+                    synchronized (STATE_LOCK) {
+                        if (generation != GENERATION.get()) return;
+                        latitude = lat;
+                        longitude = lon;
+                        locationName = "manual coordinates";
+                    }
                 } else {
-                    // Default state: no location source is configured. Send no network request and
-                    // stay idle until the user edits the config file and restarts the game.
-                    SNAPSHOT.set(WeatherSnapshot.unavailable());
-                    TideWeather.LOGGER.info(
-                            "TideWeather is idle: no network requests are sent. Set autoLocate=true for IP-based location or provide latitude/longitude in {} (restart required).",
-                            WeatherConfig.configPath());
+                    // Normally handled in applyConfig; defensive fallback for a corrupt config.
+                    synchronized (STATE_LOCK) {
+                        if (generation == GENERATION.get()) {
+                            SNAPSHOT.set(WeatherSnapshot.unavailable());
+                        }
+                    }
                     return;
                 }
             }
 
-            if (SNAPSHOT.get().status() != Status.READY) {
-                SNAPSHOT.set(WeatherSnapshot.fetching());
+            synchronized (STATE_LOCK) {
+                if (generation != GENERATION.get()) return;
+                if (SNAPSHOT.get().status() != Status.READY) {
+                    SNAPSHOT.set(WeatherSnapshot.fetching());
+                }
             }
 
             float temperature = fetchTemperature(lat, lon);
-            SNAPSHOT.set(new WeatherSnapshot(Status.READY, temperature));
-            success = true;
+            synchronized (STATE_LOCK) {
+                // A settings change while the HTTP request was in flight: drop this result.
+                if (generation != GENERATION.get()) return;
+                SNAPSHOT.set(new WeatherSnapshot(Status.READY, temperature));
+                success = true;
+            }
             // Debug-only: the city name and real temperature could reveal a player's approximate
             // location if the log is shared. Keep INFO logs free of both values.
             TideWeather.LOGGER.debug(
@@ -178,28 +264,36 @@ public final class ClientWeatherService {
                     temperature, locationName
             );
         } catch (Exception exception) {
-            TideWeather.LOGGER.warn("TideWeather weather update failed: {}", exception.toString());
-            if (SNAPSHOT.get().status() != Status.READY) {
-                SNAPSHOT.set(WeatherSnapshot.unavailable());
+            synchronized (STATE_LOCK) {
+                if (generation != GENERATION.get()) return;
+                TideWeather.LOGGER.warn("TideWeather weather update failed: {}", exception.toString());
+                if (SNAPSHOT.get().status() != Status.READY) {
+                    SNAPSHOT.set(WeatherSnapshot.unavailable());
+                }
             }
         } finally {
-            WeatherConfig currentConfig = config;
-            // Only reschedule when a location source is configured. With the defaults
-            // (autoLocate=false and no manual coordinates) the service stays idle and sends no
-            // further network requests.
-            boolean hasLocationSource = currentConfig != null
-                    && (currentConfig.autoLocate
-                        || isValidCoordinates(currentConfig.latitude, currentConfig.longitude));
-            if (hasLocationSource) {
-                int refreshMinutes = currentConfig.refreshMinutes;
-                long delayMinutes = success
-                        ? Math.max(MIN_REFRESH_MINUTES, Math.min(MAX_REFRESH_MINUTES, refreshMinutes))
-                        : RETRY_DELAY_MINUTES;
-                EXECUTOR.schedule(ClientWeatherService::refreshNow, delayMinutes, TimeUnit.MINUTES);
+            synchronized (STATE_LOCK) {
+                if (generation == GENERATION.get()) {
+                    WeatherConfig currentConfig = config;
+                    // Only reschedule when a location source is configured. With the defaults
+                    // (autoLocate=false and no manual coordinates) the service stays idle and
+                    // sends no further network requests.
+                    boolean hasLocationSource = currentConfig != null
+                            && (currentConfig.autoLocate
+                                || isValidCoordinates(currentConfig.latitude, currentConfig.longitude));
+                    if (hasLocationSource) {
+                        int refreshMinutes = currentConfig.refreshMinutes;
+                        long delayMinutes = success
+                                ? Math.max(MIN_REFRESH_MINUTES, Math.min(MAX_REFRESH_MINUTES, refreshMinutes))
+                                : RETRY_DELAY_MINUTES;
+                        scheduledRefresh = EXECUTOR.schedule(
+                                () -> refreshNow(generation), delayMinutes, TimeUnit.MINUTES
+                        );
+                    }
+                }
             }
         }
     }
-
     /**
      * Resolves approximate coordinates from the public IP.
      * Only latitude/longitude/city are kept in memory; the IP address in the response is ignored.

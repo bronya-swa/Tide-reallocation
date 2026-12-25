@@ -15,7 +15,8 @@ import java.nio.file.Path;
  *
  * <p>File location: {@code <game>/config/tide_weather-client.json}. This class deliberately
  * uses Gson directly instead of the NeoForge config system so the few user-facing options
- * remain easy to inspect and edit by hand.</p>
+ * remain easy to inspect and edit by hand. The in-game settings screen edits this same file via
+ * {@link #save(WeatherConfig)} and applies changes immediately.</p>
  */
 public final class WeatherConfig {
     private static final Gson GSON = new GsonBuilder()
@@ -30,7 +31,8 @@ public final class WeatherConfig {
      * <p>Defaults to <strong>false</strong>. While false (and with no manual coordinates) the
      * client sends no IP-geolocation or weather request at all. Set this to true to enable both
      * the IP geolocation request and the weather request, or leave it false and provide manual
-     * latitude/longitude below for weather-only requests. Restart the game after editing.</p>
+     * latitude/longitude below for weather-only requests. Saving from the in-game settings screen
+     * applies immediately; hand edits to the file are read at client startup (restart the game).</p>
      */
     public boolean autoLocate = false;
 
@@ -43,7 +45,8 @@ public final class WeatherConfig {
     /** How often to re-fetch the temperature, in minutes (clamped to 1..1440). */
     public int refreshMinutes = 15;
 
-    private WeatherConfig() {
+    /** Creates a copy holding the built-in defaults. */
+    public WeatherConfig() {
     }
 
     public static WeatherConfig loadOrCreate() {
@@ -65,6 +68,24 @@ public final class WeatherConfig {
             TideWeather.LOGGER.warn("Could not read {}; using built-in defaults: {}",
                     path, exception.toString());
             return new WeatherConfig();
+        }
+    }
+
+    /**
+     * Saves the supplied settings to the standard config file. The object is normalized first.
+     * Used by the in-game settings screen before the live weather service is reconfigured.
+     *
+     * @return true on success; false when the file could not be written (a warning is logged)
+     */
+    public static boolean save(WeatherConfig config) {
+        try {
+            config.normalize();
+            save(configPath(), config);
+            return true;
+        } catch (Exception exception) {
+            TideWeather.LOGGER.warn("Could not save TideWeather config to {}: {}",
+                    configPath(), exception.toString());
+            return false;
         }
     }
 

@@ -5,5 +5,19 @@
   "item.tide_weather.local_weather_gauge.credit": "Weather data: Open-Meteo.com · Location: FreeIPAPI.com / DB-IP",
   "message.tide_weather.locating": "Locating...",
   "message.tide_weather.fetching": "Fetching temperature...",
-  "message.tide_weather.unavailable": "Temperature unavailable"
+  "message.tide_weather.unavailable": "Temperature unavailable",
+  "screen.tide_weather.config.title": "TideWeather Settings",
+  "screen.tide_weather.config.auto_locate_on": "Auto-locate by IP: ON",
+  "screen.tide_weather.config.auto_locate_off": "Auto-locate by IP: OFF",
+  "screen.tide_weather.config.latitude": "Manual latitude (-90 to 90)",
+  "screen.tide_weather.config.longitude": "Manual longitude (-180 to 180)",
+  "screen.tide_weather.config.refresh": "Refresh interval (minutes, 1-1440)",
+  "screen.tide_weather.config.note": "Changes apply immediately when saved. Auto-locate ON sends your public IP to FreeIPAPI and coordinates to Open-Meteo. Auto-locate OFF does NOT mean offline: manual coordinates are still sent to Open-Meteo. Leave both fields blank with auto-locate OFF for no network requests.",
+  "screen.tide_weather.config.save": "Save & Apply",
+  "screen.tide_weather.config.cancel": "Cancel",
+  "screen.tide_weather.config.error.refresh": "Refresh interval must be a whole number from 1 to 1440.",
+  "screen.tide_weather.config.error.coordinates_required": "Enter both latitude and longitude, or leave both blank.",
+  "screen.tide_weather.config.error.coordinates_number": "Latitude and longitude must be numbers.",
+  "screen.tide_weather.config.error.coordinates_range": "Latitude must be -90 to 90; longitude -180 to 180.",
+  "screen.tide_weather.config.error.save": "Could not save the config file; see the log."
 }

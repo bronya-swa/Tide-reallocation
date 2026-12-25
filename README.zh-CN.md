@@ -19,7 +19,7 @@ TideWeather 是一个面向 Minecraft 1.21.1 的**非官方、仅客户端** Neo
 ## 工作原理
 
 - `LocalWeatherGaugeItem` 继承 Tide 的 `AbstractInformationalItem`。tooltip、右键动作栏提示、点击音效、HUD 行和刷新周期均为 Tide 既有行为。物品通过 `tide:informational` 物品标签加入 Tide 的信息物品体系，并加入 Tide 的创造模式标签页。
-- `ClientWeatherService` 只运行一个守护后台线程。**默认处于空闲状态，不会发送任何网络请求**：`autoLocate` 默认 `false`，`latitude`/`longitude` 为 `null`。只有用户在配置文件中把 `"autoLocate"` 设为 `true` 并重启游戏后，才会通过 FreeIPAPI 获取大致位置，再从 Open-Meteo（`api.open-meteo.com`，无需 API Key）获取当前 2 米气温，之后每 `refreshMinutes`（默认 15 分钟）刷新一次；也可以保持 `autoLocate` 为 `false` 并填写手动经纬度，此时只会发起天气请求。请求失败 1 分钟后重试，并保留上次成功值。
+- `ClientWeatherService` 只运行一个守护后台线程。**默认处于空闲状态，不会发送任何网络请求**：`autoLocate` 默认 `false`，`latitude`/`longitude` 为 `null`。只有用户开启自动定位（在游戏内设置界面的模组列表 → TideWeather → Config 中打开，或编辑配置文件后重启游戏）后，才会通过 FreeIPAPI 获取大致位置，再从 Open-Meteo（`api.open-meteo.com`，无需 API Key）获取当前 2 米气温，之后每 `refreshMinutes`（默认 15 分钟）刷新一次；游戏内保存会立即生效并立即开始新的请求；也可以保持 `autoLocate` 为 `false` 并填写手动经纬度，此时只会发起天气请求。请求失败 1 分钟后重试，并保留上次成功值。
 - 客户端与集成服务器共用同一 JVM，因此物品通过线程安全的内存快照读取最新缓存值；渲染线程/服务端线程上不会执行网络请求。
 - 温度单位沿用 Tide 自己的 `useFahrenheit` 客户端设置。
 - HUD 图标路径遵循 Tide 写死的 `assets/tide/textures/gui/info_icons/<物品路径>.png` 规则；物品贴图位于 `assets/tide_weather/textures/item/`。
@@ -36,6 +36,8 @@ TideWeather 是一个面向 Minecraft 1.21.1 的**非官方、仅客户端** Neo
 
 ## 配置
 
+在模组列表中选择 **TideWeather**，点击 **Config** 即可在游戏内编辑设置。点击 **Save & Apply** 会写入下面同一份 JSON 文件并**立即应用**（无需重启）：开启自动定位会立即发起 FreeIPAPI 定位和天气请求；填写手动经纬度会发起天气请求；关闭自动定位并把经纬度都留空则保持空闲、不发送请求。
+
 文件：`config/tide_weather-client.json`（首次启动时创建）。
 
 ```json
@@ -51,7 +53,7 @@ TideWeather 是一个面向 Minecraft 1.21.1 的**非官方、仅客户端** Neo
 - **仅把 `autoLocate` 设为 `false` 并不等于完全离线。** 如果填写了有效的手动 `latitude`/`longitude`，这些坐标仍会发给 Open-Meteo 用于天气请求；只有 `autoLocate` 为 `false` 且两个坐标都为 `null`/无效时，才完全不发送网络请求。
 - `latitude` / `longitude`：`autoLocate` 为 `false` 时填写这两个值即可手动固定位置；此时只会发起天气请求（不发起 IP 定位）。
 - `refreshMinutes`：天气刷新间隔，限制在 1–1440 分钟。
-- 修改此文件后需重启游戏（客户端启动时读取一次）。
+- 在游戏内设置界面保存会立即生效。若手动编辑此文件，正在运行的游戏要到重启后才会读取（客户端启动时只读取一次）。
 
 ## 外部 API 与署名
 
@@ -69,7 +71,7 @@ TideWeather 可能从客户端访问以下两个第三方 HTTPS 服务，**没�
 - 游戏内物品 tooltip 包含简短署名行：`Weather data: Open-Meteo.com · Location: FreeIPAPI.com / DB-IP`（中文界面为“天气数据：Open-Meteo.com · 定位：FreeIPAPI.com / DB-IP”）。
 - 本仓库不重新分发天气或位置数据。
 
-**隐私说明：** 默认 `autoLocate` 为 `false` 且未填经纬度，因此不会发送任何网络请求。只有你主动把 `"autoLocate"` 设为 `true` 并重启后，TideWeather 才会向 FreeIPAPI 发起请求；位置是大致位置（城市级，由公网 IP 推导，不是 GPS）。FreeIPAPI 返回的 `ipAddress` 字段会被忽略，不会写入配置文件；城市名和温度**不会写入 INFO 级别日志**，仅在 **DEBUG** 级别记录（默认关闭），因此公开普通日志不会暴露它们（城市也不会显示在 HUD 上）。若想完全避免 IP 定位请求但仍显示气温，可保持 `autoLocate` 为 `false` 并填写手动 `latitude`/`longitude`（此时只向 Open-Meteo 发起天气请求）。
+**隐私说明：** 默认 `autoLocate` 为 `false` 且未填经纬度，因此不会发送任何网络请求。只有你主动把 `"autoLocate"` 设为 `true` 后，TideWeather 才会向 FreeIPAPI 发起请求；位置是大致位置（城市级，由公网 IP 推导，不是 GPS）。FreeIPAPI 返回的 `ipAddress` 字段会被忽略，不会写入配置文件；城市名和温度**不会写入 INFO 级别日志**，仅在 **DEBUG** 级别记录（默认关闭），因此公开普通日志不会暴露它们（城市也不会显示在 HUD 上）。若想完全避免 IP 定位请求但仍显示气温，可保持 `autoLocate` 为 `false` 并填写手动 `latitude`/`longitude`（此时只向 Open-Meteo 发起天气请求）。
 
 渲染线程上不会执行网络请求。HTTP 连接超时 6 秒、请求超时 10 秒。请求/解析异常都会被捕获；此时物品显示简短状态文字，或保留上次成功的数值。
 

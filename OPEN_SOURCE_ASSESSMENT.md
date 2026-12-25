@@ -73,14 +73,14 @@ and re-check provider terms at release time.
 
 ## 7. Network opt-in default update
 
-As of 2026-12-25, `WeatherConfig.autoLocate` defaults to **false** and the generated default config has null coordinates. With that default the client sends **no** IP geolocation request and **no** weather request; `ClientWeatherService` stays idle. The user must explicitly set `"autoLocate": true` (and restart) to enable IP geolocation + weather, or fill manual `latitude`/`longitude` to enable only the weather request.
+As of 2026-12-25, `WeatherConfig.autoLocate` defaults to **false** and the generated default config has null coordinates. With that default the client sends **no** IP geolocation request and **no** weather request; `ClientWeatherService` stays idle. The user must explicitly enable `"autoLocate": true` in the in-game settings screen (applies immediately) or in the config file (restart required) to enable IP geolocation + weather, or fill manual `latitude`/`longitude` to enable only the weather request. The settings screen also supports live save-and-apply through `ClientWeatherService.applyConfig`, with stale in-flight results discarded.
 
 ## 8. Release jar packaging check (2026-12-25, after provider replacement)
 
-Verified the repacked artifact `build/libs/tide_weather-0.1.0.jar` (38,193 bytes, SHA-256
-`A96292FED5A021BDBDC07F79BA1D5D71F63081D15CF460DF58E15C2A8396FC7A`):
+Verified the repacked artifact `build/libs/tide_weather-0.1.0.jar` (45,872 bytes, SHA-256
+`6EE3AD7883B3AE4BA77452003780E83302DD0CED83B77F2A9850F6B584053D82`):
 
-- 22 file entries, **no nested `.jar`/`.zip`**, **no `com/li64/tide` classes** and no original Tide
+- 23 file entries including the in-game config screen class, **no nested `.jar`/`.zip`**, **no `com/li64/tide` classes** and no original Tide
   Climate Gauge assets or Tide jar. The only Tide-namespace files are TideWeather's own recoloured HUD
   icon (`assets/tide/.../local_weather_gauge.png`) and additive tag (`data/tide/tags/item/informational.json`).
 - Legal documents bundled in the jar and byte-identical to the repository copies:

@@ -24,7 +24,7 @@ clients without the mod are not supported.
 - `LocalWeatherGaugeItem` extends Tide's `AbstractInformationalItem`. Tooltips, the right-click
   action-bar message, click sound, HUD row and refresh timing are Tide's existing behaviour.
   The item is added to the `tide:informational` item tag and to Tide's creative tab.
-- `ClientWeatherService` runs one daemon background thread. **By default it is idle and sends no network requests**: `autoLocate` defaults to `false` and `latitude`/`longitude` are `null`. To enable it, set `"autoLocate": true` in the config file and restart the game: it then resolves an approximate location via FreeIPAPI and fetches the current 2 m air temperature from Open-Meteo (`api.open-meteo.com`, no API key), refreshing every `refreshMinutes` (default 15). Alternatively, leave `autoLocate` false and fill in manual coordinates to allow only the weather request. Failed requests retry after 1 minute; the last successful value is kept.
+- `ClientWeatherService` runs one daemon background thread. **By default it is idle and sends no network requests**: `autoLocate` defaults to `false` and `latitude`/`longitude` are `null`. To enable it, set auto-locate ON in the in-game settings screen (mod list → TideWeather → Config) or edit the config file and restart the game: it then resolves an approximate location via FreeIPAPI and fetches the current 2 m air temperature from Open-Meteo (`api.open-meteo.com`, no API key), refreshing every `refreshMinutes` (default 15). Saving the in-game screen applies immediately and also starts a new request when a location source is configured. Alternatively, leave `autoLocate` false and fill in manual coordinates to allow only the weather request. Failed requests retry after 1 minute; the last successful value is kept.
 - The client and integrated server share the same JVM, so the item reads the latest cached value
   through a thread-safe in-memory snapshot. No network call happens on the render/server thread.
 - The temperature unit follows Tide's existing `useFahrenheit` client setting.
@@ -44,6 +44,8 @@ obtained from the Tide creative tab or with `/give @s tide_weather:local_weather
 
 ## Configuration
 
+Open the mod list, select **TideWeather**, and click **Config** to edit the settings in game. Clicking **Save & Apply** writes the same JSON file shown below and applies the changes immediately (no restart required): turning auto-locate on starts a FreeIPAPI lookup and a weather request; entering manual coordinates starts a weather request; turning auto-locate off and clearing both coordinates makes the service idle and sends no request.
+
 File: `config/tide_weather-client.json` (created on first launch).
 
 ```json
@@ -59,7 +61,7 @@ File: `config/tide_weather-client.json` (created on first launch).
 - **`autoLocate: false` alone is not offline mode.** If manual `latitude`/`longitude` are valid, those coordinates are still sent to Open-Meteo for the weather request. No network request is made only when `autoLocate` is false and both coordinates are null/invalid.
 - `latitude` / `longitude`: with `autoLocate` false, fill both in to pin a location manually; this enables the weather request only (no IP geolocation).
 - `refreshMinutes`: weather refresh interval, clamped to 1–1440 minutes.
-- Restart the game after editing this file (it is read once at client startup).
+- Changes made through the in-game settings screen apply immediately. If you edit this file by hand while the game is running, the service will not see it until you restart the game (the file is read once at client startup).
 
 ## External APIs and attribution
 
@@ -95,7 +97,7 @@ setting manual coordinates starts the requests described below. **`autoLocate: f
 - Weather and location data are not redistributed by this repository.
 
 **Privacy note:** by default `autoLocate` is `false` and no coordinates are set, so no network
-request is sent. Only after you opt in with `"autoLocate": true` (and restart) does TideWeather send a
+request is sent. Only after you opt in with `"autoLocate": true` does TideWeather send a
 request to FreeIPAPI; the approximate location is city-level, derived from the public IP, not GPS. The
 `ipAddress` field returned by FreeIPAPI is ignored and no IP is written to the config file. The city name and
 temperature are **not written at INFO level**; they are logged only at **DEBUG** level (disabled by

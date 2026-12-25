@@ -1,5 +1,6 @@
 package com.bronya.tideweather;
 
+import com.bronya.tideweather.client.TideWeatherConfigScreen;
 import com.bronya.tideweather.weather.ClientWeatherService;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.registries.Registries;
@@ -11,6 +12,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -45,6 +47,9 @@ public class TideWeather {
         ITEMS.register(modEventBus);
         modEventBus.addListener(this::addToCreativeTab);
         ClientWeatherService.start();
+        // Shows up as the Config button for TideWeather in Options > Mods.
+        modContainer.registerExtensionPoint(IConfigScreenFactory.class,
+                (minecraft, parent) -> new TideWeatherConfigScreen(parent));
         LOGGER.info("TideWeather loaded");
     }
 
