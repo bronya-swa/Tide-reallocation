@@ -136,6 +136,9 @@ public final class TideReallocationConfigScreen extends Screen {
     }
 
     private static String formatCoordinate(double value) {
+        // Defensive guard for callers that bypass WeatherConfig normalization: BigDecimal.valueOf
+        // throws NumberFormatException for NaN/Infinity while this runs inside Screen.init().
+        if (!Double.isFinite(value)) return "";
         return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
 

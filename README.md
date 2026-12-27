@@ -24,7 +24,7 @@ clients without the mod are not supported.
 - `LocalWeatherGaugeItem` extends Tide's `AbstractInformationalItem`. Tooltips, the right-click
   action-bar message, click sound, HUD row and refresh timing are Tide's existing behaviour.
   The item is added to the `tide:informational` item tag and to Tide's creative tab.
-- `ClientWeatherService` runs one daemon background thread. **By default it is idle and sends no network requests**: `autoLocate` defaults to `false` and `latitude`/`longitude` are `null`. To enable it, set auto-locate ON in the in-game settings screen (mod list → Tide-reallocation → Config) or edit the config file and restart the game: it then resolves an approximate location via FreeIPAPI and fetches the current 2 m air temperature from Open-Meteo (`api.open-meteo.com`, no API key), refreshing every `refreshMinutes` (default 15). Saving the in-game screen applies immediately and also starts a new request when a location source is configured. Alternatively, leave `autoLocate` false and fill in manual coordinates to allow only the weather request. Failed requests retry after 1 minute; the last successful value is kept.
+- `ClientWeatherService` runs one daemon background thread. **By default it is idle and sends no network requests**: `autoLocate` defaults to `false` and `latitude`/`longitude` are `null`. To enable it, set auto-locate ON in the in-game settings screen (mod list → Tide-reallocation → Config) or edit the config file and restart the game: it then resolves an approximate location via FreeIPAPI and fetches the current 2 m air temperature from Open-Meteo (`api.open-meteo.com`, no API key), refreshing every `refreshMinutes` (default 15). Saving the in-game screen applies immediately and also starts a new request when a location source is configured. Alternatively, leave `autoLocate` false and fill in manual coordinates to allow only the weather request. Failed attempts retry after 1 minute, up to 20 consecutive retries; after that automatic updates stop until settings are reapplied or the game restarts. The last successful value is kept.
 - The client and integrated server share the same JVM, so the item reads the latest cached value
   through a thread-safe in-memory snapshot. No network call happens on the render/server thread.
 - The temperature unit follows Tide's existing `useFahrenheit` client setting.
@@ -62,6 +62,7 @@ File: `config/tide_reallocation-client.json` (created on first launch).
 - `latitude` / `longitude`: with `autoLocate` false, fill both in to pin a location manually; this enables the weather request only (no IP geolocation).
 - `refreshMinutes`: weather refresh interval, clamped to 1–1440 minutes.
 - Changes made through the in-game settings screen apply immediately. If you edit this file by hand while the game is running, the service will not see it until you restart the game (the file is read once at client startup).
+- Configuration is treated as untrusted input. `refreshMinutes` is clamped to 1–1440; non-finite coordinates (for example the JSON number `1e400`, which becomes `Infinity`) are treated as unset (`null`); finite out-of-range coordinates remain visible in the settings screen but are rejected with a range error on save. If the JSON cannot be read at all, built-in defaults are used and a warning is written to the log.
 
 ## External APIs and attribution
 
@@ -72,8 +73,8 @@ setting manual coordinates starts the requests described below. **`autoLocate: f
 
 | Provider | Request | Frequency | What leaves the client | What is kept |
 | --- | --- | --- | --- | --- |
-| [FreeIPAPI](https://freeipapi.com/) | `GET https://free.freeipapi.com/api/v1/json/` | Only after the user sets `autoLocate: true`: once per game launch; retried on failure | No query/body payload; the service necessarily sees the request's source IP | Only `latitude`, `longitude` and `cityName` are read from the response. The `ipAddress` field is ignored and never stored |
-| [Open-Meteo](https://open-meteo.com/) | `GET https://api.open-meteo.com/v1/forecast?...&current=temperature_2m&temperature_unit=celsius&timezone=auto` | After `autoLocate: true` or valid manual coordinates: at startup, then every `refreshMinutes` (default 15); failures retry after 1 minute | Latitude/longitude rounded to 4 decimals and fixed query parameters; a `Tide-reallocation/0.1.0` User-Agent | The current `temperature_2m` value in °C |
+| [FreeIPAPI](https://freeipapi.com/) | `GET https://free.freeipapi.com/api/v1/json/` | Only after the user sets `autoLocate: true`: once per game launch; failed attempts retry after 1 minute, up to 20 consecutive retries | No query/body payload; the service necessarily sees the request's source IP | Only `latitude` and `longitude` are read from the response. `ipAddress`, `cityName` and all other fields are ignored, never stored and never logged |
+| [Open-Meteo](https://open-meteo.com/) | `GET https://api.open-meteo.com/v1/forecast?...&current=temperature_2m&temperature_unit=celsius&timezone=auto` | After `autoLocate: true` or valid manual coordinates: at startup, then every `refreshMinutes` (default 15); failed attempts retry after 1 minute, up to 20 consecutive retries | Latitude/longitude rounded to 4 decimals and fixed query parameters; a `Tide-reallocation/0.1.1` User-Agent | The current `temperature_2m` value in °C |
 
 **Attribution and provider terms**
 
@@ -99,15 +100,17 @@ setting manual coordinates starts the requests described below. **`autoLocate: f
 **Privacy note:** by default `autoLocate` is `false` and no coordinates are set, so no network
 request is sent. Only after you opt in with `"autoLocate": true` does Tide-reallocation send a
 request to FreeIPAPI; the approximate location is city-level, derived from the public IP, not GPS. The
-`ipAddress` field returned by FreeIPAPI is ignored and no IP is written to the config file. The city name and
-temperature are **not written at INFO level**; they are logged only at **DEBUG** level (disabled by
-default), so a normal shared log does not expose them (the city is not shown in the HUD either). To
-avoid the IP geolocation request while still showing weather, leave `autoLocate` false and
-fill in manual `latitude`/`longitude` instead (only the Open-Meteo request is then sent).
+`ipAddress`, `cityName` and other unnecessary fields returned by FreeIPAPI are ignored and never
+written to the config file or logged. Success logs, including DEBUG, contain only a generic status
+message; neither city names nor real temperatures are logged. To avoid the IP geolocation request
+while still showing weather, leave `autoLocate` false and fill in manual `latitude`/`longitude`
+instead (only the Open-Meteo request is then sent).
 
-No network call is made on the render thread. HTTP timeouts are 6 s connect / 10 s request. All
-request/parse failures are caught; the item then shows a short status message or keeps the last good
-value.
+No network call is made on the render thread. HTTP timeouts are 6 s connect / 10 s request; a single
+response body is limited to 64 KiB, must have an `application/json` content type, and redirects are
+not followed. All request/parse failures are caught; the item then shows a short status message or
+keeps the last good value. After 20 consecutive failed retries, automatic updates stop until
+settings are reapplied or the game restarts.
 
 When enabled or configured with coordinates, requires an internet connection. The weather is fetched from a third-party service and may be
 unavailable or inaccurate; in that case the item shows a short status message instead of a
@@ -123,13 +126,17 @@ gradlew.bat build
 The mod jar is written to `build/libs/`. `gradlew.bat runClient` starts a development client
 (Tide must be available to that run via the `localRuntime` dependency in `build.gradle`).
 
+## Release notes
+
+See [CHANGELOG.md](CHANGELOG.md) for version history and the v0.1.1 release notes.
+
 ## License
 
 Project code is licensed under the Mozilla Public License 2.0 (MPL-2.0); see `LICENSE`.
 Tide-2 is developed by its authors under MPL-2.0. The NeoForge MDK template notice is preserved in
 `TEMPLATE_LICENSE.txt`. See `THIRD_PARTY_NOTICES.md` for Tide attribution and modified artwork.
 
-The distributed `tide_reallocation-0.1.0.jar` bundles copies of `LICENSE`, `TEMPLATE_LICENSE.txt`,
+The distributed `tide_reallocation-0.1.1.jar` bundles copies of `LICENSE`, `TEMPLATE_LICENSE.txt`,
 `THIRD_PARTY_NOTICES.md` and `licenses/Tide-2/LICENSE.txt` under `META-INF/`. Its mod metadata also
 declares `license="MPL-2.0"` and links to the source repository.
 

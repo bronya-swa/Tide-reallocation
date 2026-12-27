@@ -38,7 +38,7 @@ and re-check provider terms at release time.
 - Endpoint: `https://api.open-meteo.com/v1/forecast` (current `temperature_2m`). No key.
 - Free plan limits: <10,000 calls/day, 5,000/hour, 600/minute; non-commercial use only.
 - Data licence: CC BY 4.0 — attribution required. Attribution is in README, `THIRD_PARTY_NOTICES.md`, the bundled jar and the in-game tooltip (`Weather data: Open-Meteo.com · Location: FreeIPAPI.com / DB-IP`).
-- Default refresh is every 15 min (~96 calls/day while running), well inside the limit. Failures retry after 1 minute.
+- Default refresh is every 15 min (~96 calls/day while running), well inside the limit. Failed attempts retry after 1 minute, up to 20 consecutive retries; after that automatic updates stop until settings are reapplied or the game restarts.
 - Any commercial/ads/subscription fork must buy an appropriate Open-Meteo plan and retain attribution.
 
 ### FreeIPAPI / DB-IP — replaces ipwho.is
@@ -52,9 +52,9 @@ and re-check provider terms at release time.
 
 ## 4. Privacy — LOW RISK, documented
 
-- Only after auto-location is enabled does the client send its public IP implicitly to FreeIPAPI; reads only `latitude`, `longitude` and `cityName`, and ignores the returned `ipAddress`. The default config (`autoLocate: false`, null coordinates) sends no IP-geolocation or weather request.
+- Only after auto-location is enabled does the client send its public IP implicitly to FreeIPAPI; reads only `latitude` and `longitude`, and ignores the returned `ipAddress`, `cityName` and all other fields. The default config (`autoLocate: false`, null coordinates) sends no IP-geolocation or weather request.
 - Sends city-level coordinates (4-decimal rounding) to Open-Meteo; no account identifiers, no game player names, no UUIDs.
-- No IP or geolocation response is persisted to config. The city name and real temperature are logged only at **DEBUG** level (`Tide-reallocation refreshed real-world temperature: ... (City)`), disabled by default, not at INFO; a normal shared log does not expose them.
+- No IP or geolocation response is persisted to config. Success logs, including **DEBUG**, contain only a generic status message; city names, coordinates and real temperatures are never logged. HTTP responses are limited to 64 KiB, must use `application/json`, and redirects are not followed.
 - Default configuration (`autoLocate: false`, null coordinates) sends no network request. **`autoLocate: false` is not an offline mode:** manual coordinates mode (`autoLocate: false` with latitude/longitude filled) sends only the weather request (including those coordinates) to Open-Meteo and removes only the IP geolocation request.
 - README discloses all of the above.
 
