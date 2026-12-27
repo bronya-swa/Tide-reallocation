@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -52,10 +53,15 @@ public final class ClientWeatherService {
     private static final int MIN_REFRESH_MINUTES = 1;
     private static final int MAX_REFRESH_MINUTES = 1440;
     private static final long RETRY_DELAY_MINUTES = 1;
+    /** Maximum number of automatic retries after a failed attempt; reapplying settings resets it. */
+    private static final int MAX_RETRY_ATTEMPTS = 20;
+    /** Upper bound for a single provider JSON response; the two actual payloads are tiny. */
+    private static final int MAX_RESPONSE_BYTES = 64 * 1024;
 
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(CONNECT_TIMEOUT)
-            .followRedirects(HttpClient.Redirect.NORMAL)
+            // Never follow redirects: requests may only go to the two documented HTTPS hosts.
+            .followRedirects(HttpClient.Redirect.NEVER)
             .build();
 
     /** One daemon thread so an in-flight request can never keep the game process alive. */
@@ -77,9 +83,10 @@ public final class ClientWeatherService {
     private static volatile WeatherConfig config;
     private static volatile Double latitude;
     private static volatile Double longitude;
-    private static volatile String locationName = "";
     /** Pending scheduled refresh, cancelled when settings change. */
     private static volatile ScheduledFuture<?> scheduledRefresh;
+    /** Consecutive retries since the last success or settings change; guarded by STATE_LOCK. */
+    private static int retryCount;
 
     private ClientWeatherService() {
         // Utility class.
@@ -156,6 +163,7 @@ public final class ClientWeatherService {
         synchronized (STATE_LOCK) {
             config = newConfig;
             generation = GENERATION.incrementAndGet();
+            retryCount = 0;
             ScheduledFuture<?> pending = scheduledRefresh;
             if (pending != null) pending.cancel(false);
             scheduledRefresh = null;
@@ -163,7 +171,6 @@ public final class ClientWeatherService {
             // Coordinates resolved under the previous settings must not be reused.
             latitude = null;
             longitude = null;
-            locationName = "";
 
             hasLocationSource = newConfig.autoLocate
                     || isValidCoordinates(newConfig.latitude, newConfig.longitude);
@@ -221,7 +228,6 @@ public final class ClientWeatherService {
                         if (generation != GENERATION.get()) return;
                         latitude = lat;
                         longitude = lon;
-                        locationName = point.name();
                     }
                 } else if (isValidCoordinates(activeConfig.latitude, activeConfig.longitude)) {
                     lat = activeConfig.latitude;
@@ -230,7 +236,6 @@ public final class ClientWeatherService {
                         if (generation != GENERATION.get()) return;
                         latitude = lat;
                         longitude = lon;
-                        locationName = "manual coordinates";
                     }
                 } else {
                     // Normally handled in applyConfig; defensive fallback for a corrupt config.
@@ -257,21 +262,25 @@ public final class ClientWeatherService {
                 SNAPSHOT.set(new WeatherSnapshot(Status.READY, temperature));
                 success = true;
             }
-            // Debug-only: the city name and real temperature could reveal a player's approximate
-            // location if the log is shared. Keep INFO logs free of both values.
-            TideReallocation.LOGGER.debug(
-                    "Tide-reallocation refreshed real-world temperature: {} C ({})",
-                    temperature, locationName
-            );
+            // Success logging is deliberately generic at every level: city names, coordinates and
+            // real temperatures could reveal a player's approximate location in shared logs.
+            TideReallocation.LOGGER.debug("Tide-reallocation weather refresh succeeded");
         } catch (Exception exception) {
+            boolean reportFailure = false;
             synchronized (STATE_LOCK) {
-                if (generation != GENERATION.get()) return;
-                TideReallocation.LOGGER.warn("Tide-reallocation weather update failed: {}", exception.toString());
-                if (SNAPSHOT.get().status() != Status.READY) {
-                    SNAPSHOT.set(WeatherSnapshot.unavailable());
+                if (generation == GENERATION.get()) {
+                    reportFailure = true;
+                    if (SNAPSHOT.get().status() != Status.READY) {
+                        SNAPSHOT.set(WeatherSnapshot.unavailable());
+                    }
                 }
             }
+            // Log outside STATE_LOCK so a slow logging backend cannot block applyConfig/UI calls.
+            if (reportFailure) {
+                TideReallocation.LOGGER.warn("Tide-reallocation weather update failed: {}", exception.toString());
+            }
         } finally {
+            boolean retryLimitReached = false;
             synchronized (STATE_LOCK) {
                 if (generation == GENERATION.get()) {
                     WeatherConfig currentConfig = config;
@@ -282,39 +291,50 @@ public final class ClientWeatherService {
                             && (currentConfig.autoLocate
                                 || isValidCoordinates(currentConfig.latitude, currentConfig.longitude));
                     if (hasLocationSource) {
-                        int refreshMinutes = currentConfig.refreshMinutes;
-                        long delayMinutes = success
-                                ? Math.max(MIN_REFRESH_MINUTES, Math.min(MAX_REFRESH_MINUTES, refreshMinutes))
-                                : RETRY_DELAY_MINUTES;
-                        scheduledRefresh = EXECUTOR.schedule(
-                                () -> refreshNow(generation), delayMinutes, TimeUnit.MINUTES
-                        );
+                        if (success) {
+                            retryCount = 0;
+                            int refreshMinutes = currentConfig.refreshMinutes;
+                            long delayMinutes = Math.max(MIN_REFRESH_MINUTES, Math.min(MAX_REFRESH_MINUTES, refreshMinutes));
+                            scheduledRefresh = EXECUTOR.schedule(
+                                    () -> refreshNow(generation), delayMinutes, TimeUnit.MINUTES
+                            );
+                        } else if (retryCount < MAX_RETRY_ATTEMPTS) {
+                            retryCount++;
+                            scheduledRefresh = EXECUTOR.schedule(
+                                    () -> refreshNow(generation), RETRY_DELAY_MINUTES, TimeUnit.MINUTES
+                            );
+                        } else {
+                            // Do not reschedule after the retry budget is exhausted. Reapplying
+                            // settings (which resets retryCount) or restarting is required.
+                            scheduledRefresh = null;
+                            retryLimitReached = true;
+                        }
                     }
                 }
+            }
+            if (retryLimitReached) {
+                TideReallocation.LOGGER.warn(
+                        "Tide-reallocation weather updates stopped after {} failed retry attempts; reapply settings to try again",
+                        MAX_RETRY_ATTEMPTS
+                );
             }
         }
     }
     /**
      * Resolves approximate coordinates from the public IP.
-     * Only latitude/longitude/city are kept in memory; the IP address in the response is ignored.
+     * Only latitude/longitude are kept in memory; the IP address, city name and all other
+     * response fields are deliberately ignored so they can never reach logs or saved state.
      */
     private static GeoPoint locate() throws IOException, InterruptedException {
         JsonObject json = fetchJson(GEOLOCATION_URL);
 
         // FreeIPAPI's /api/v1/ response has numeric latitude/longitude and string cityName.
-        // The ipAddress field describes this client and is deliberately ignored.
         double lat = requiredDouble(json, "latitude");
         double lon = requiredDouble(json, "longitude");
         if (!isValidCoordinates(lat, lon)) {
             throw new IOException("FreeIPAPI returned invalid coordinates");
         }
-        String city = json.has("cityName") && !json.get("cityName").isJsonNull()
-                ? json.get("cityName").getAsString()
-                : "unknown location";
-        if (city.trim().isEmpty()) {
-            city = "unknown location";
-        }
-        return new GeoPoint(lat, lon, city);
+        return new GeoPoint(lat, lon);
     }
 
     /** Fetches the current 2 m air temperature in degrees Celsius from Open-Meteo. */
@@ -339,28 +359,47 @@ public final class ClientWeatherService {
         return (float) temperature;
     }
 
-    /** Small JSON-over-HTTP helper with a short timeout and no redirects to non-HTTP schemes. */
+    /**
+     * Small JSON-over-HTTP helper with a short timeout, a bounded response body and a strict
+     * JSON content-type check. Redirects are disabled on the shared {@link #HTTP} client.
+     */
     private static JsonObject fetchJson(String url) throws IOException, InterruptedException {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+        URI uri = URI.create(url);
+        String host = uri.getHost();
+        HttpRequest request = HttpRequest.newBuilder(uri)
                 .timeout(REQUEST_TIMEOUT)
                 .header("User-Agent", USER_AGENT)
                 .header("Accept", "application/json")
                 .GET()
                 .build();
 
-        HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("HTTP " + response.statusCode() + " from " + URI.create(url).getHost());
-        }
-
-        try {
-            JsonElement parsed = JsonParser.parseString(response.body());
-            if (!parsed.isJsonObject()) {
-                throw new IOException("JSON root is not an object from " + URI.create(url).getHost());
+        HttpResponse<InputStream> response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        try (InputStream body = response.body()) {
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IOException("HTTP " + response.statusCode() + " from " + host);
             }
-            return parsed.getAsJsonObject();
-        } catch (RuntimeException parseError) {
-            throw new IOException("Invalid JSON from " + URI.create(url).getHost(), parseError);
+
+            String contentType = response.headers().firstValue("Content-Type").orElse("");
+            int parameterStart = contentType.indexOf(';');
+            if (parameterStart >= 0) contentType = contentType.substring(0, parameterStart);
+            if (!"application/json".equalsIgnoreCase(contentType.trim())) {
+                throw new IOException("Unexpected Content-Type from " + host);
+            }
+
+            byte[] bytes = body.readNBytes(MAX_RESPONSE_BYTES + 1);
+            if (bytes.length > MAX_RESPONSE_BYTES) {
+                throw new IOException("Response body exceeds " + MAX_RESPONSE_BYTES + " bytes from " + host);
+            }
+
+            try {
+                JsonElement parsed = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8));
+                if (!parsed.isJsonObject()) {
+                    throw new IOException("JSON root is not an object from " + host);
+                }
+                return parsed.getAsJsonObject();
+            } catch (RuntimeException parseError) {
+                throw new IOException("Invalid JSON from " + host, parseError);
+            }
         }
     }
 
@@ -384,6 +423,6 @@ public final class ClientWeatherService {
                 && lon >= -180.0 && lon <= 180.0;
     }
 
-    private record GeoPoint(double latitude, double longitude, String name) {
+    private record GeoPoint(double latitude, double longitude) {
     }
 }
