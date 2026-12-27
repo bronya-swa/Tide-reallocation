@@ -97,6 +97,17 @@ public final class WeatherConfig {
     private void normalize() {
         if (refreshMinutes < 1) refreshMinutes = 1;
         if (refreshMinutes > 1440) refreshMinutes = 1440;
+
+        // Gson turns out-of-range JSON numbers such as 1e400 into Infinity. Non-finite values
+        // cannot be formatted as decimal input text, so treat them as "not set" instead of
+        // letting the settings screen fail partway through init(). Finite out-of-range values
+        // are kept so the screen can show them and reject them with a range error on save.
+        latitude = finiteOrNull(latitude);
+        longitude = finiteOrNull(longitude);
+    }
+
+    private static Double finiteOrNull(Double value) {
+        return value != null && Double.isFinite(value) ? value : null;
     }
 
     public static Path configPath() {
