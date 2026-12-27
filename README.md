@@ -62,6 +62,7 @@ File: `config/tide_reallocation-client.json` (created on first launch).
 - `latitude` / `longitude`: with `autoLocate` false, fill both in to pin a location manually; this enables the weather request only (no IP geolocation).
 - `refreshMinutes`: weather refresh interval, clamped to 1–1440 minutes.
 - Changes made through the in-game settings screen apply immediately. If you edit this file by hand while the game is running, the service will not see it until you restart the game (the file is read once at client startup).
+- Configuration is treated as untrusted input. `refreshMinutes` is clamped to 1–1440; non-finite coordinates (for example the JSON number `1e400`, which becomes `Infinity`) are treated as unset (`null`); finite out-of-range coordinates remain visible in the settings screen but are rejected with a range error on save. If the JSON cannot be read at all, built-in defaults are used and a warning is written to the log.
 
 ## External APIs and attribution
 
@@ -73,7 +74,7 @@ setting manual coordinates starts the requests described below. **`autoLocate: f
 | Provider | Request | Frequency | What leaves the client | What is kept |
 | --- | --- | --- | --- | --- |
 | [FreeIPAPI](https://freeipapi.com/) | `GET https://free.freeipapi.com/api/v1/json/` | Only after the user sets `autoLocate: true`: once per game launch; failed attempts retry after 1 minute, up to 20 consecutive retries | No query/body payload; the service necessarily sees the request's source IP | Only `latitude` and `longitude` are read from the response. `ipAddress`, `cityName` and all other fields are ignored, never stored and never logged |
-| [Open-Meteo](https://open-meteo.com/) | `GET https://api.open-meteo.com/v1/forecast?...&current=temperature_2m&temperature_unit=celsius&timezone=auto` | After `autoLocate: true` or valid manual coordinates: at startup, then every `refreshMinutes` (default 15); failed attempts retry after 1 minute, up to 20 consecutive retries | Latitude/longitude rounded to 4 decimals and fixed query parameters; a `Tide-reallocation/0.1.0` User-Agent | The current `temperature_2m` value in °C |
+| [Open-Meteo](https://open-meteo.com/) | `GET https://api.open-meteo.com/v1/forecast?...&current=temperature_2m&temperature_unit=celsius&timezone=auto` | After `autoLocate: true` or valid manual coordinates: at startup, then every `refreshMinutes` (default 15); failed attempts retry after 1 minute, up to 20 consecutive retries | Latitude/longitude rounded to 4 decimals and fixed query parameters; a `Tide-reallocation/0.1.1` User-Agent | The current `temperature_2m` value in °C |
 
 **Attribution and provider terms**
 
@@ -125,13 +126,17 @@ gradlew.bat build
 The mod jar is written to `build/libs/`. `gradlew.bat runClient` starts a development client
 (Tide must be available to that run via the `localRuntime` dependency in `build.gradle`).
 
+## Release notes
+
+See [CHANGELOG.md](CHANGELOG.md) for version history and the v0.1.1 release notes.
+
 ## License
 
 Project code is licensed under the Mozilla Public License 2.0 (MPL-2.0); see `LICENSE`.
 Tide-2 is developed by its authors under MPL-2.0. The NeoForge MDK template notice is preserved in
 `TEMPLATE_LICENSE.txt`. See `THIRD_PARTY_NOTICES.md` for Tide attribution and modified artwork.
 
-The distributed `tide_reallocation-0.1.0.jar` bundles copies of `LICENSE`, `TEMPLATE_LICENSE.txt`,
+The distributed `tide_reallocation-0.1.1.jar` bundles copies of `LICENSE`, `TEMPLATE_LICENSE.txt`,
 `THIRD_PARTY_NOTICES.md` and `licenses/Tide-2/LICENSE.txt` under `META-INF/`. Its mod metadata also
 declares `license="MPL-2.0"` and links to the source repository.
 

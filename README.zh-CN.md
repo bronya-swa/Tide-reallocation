@@ -54,6 +54,7 @@ Tide-reallocation 是一个面向 Minecraft 1.21.1 的**非官方、仅客户端
 - `latitude` / `longitude`：`autoLocate` 为 `false` 时填写这两个值即可手动固定位置；此时只会发起天气请求（不发起 IP 定位）。
 - `refreshMinutes`：天气刷新间隔，限制在 1–1440 分钟。
 - 在游戏内设置界面保存会立即生效。若手动编辑此文件，正在运行的游戏要到重启后才会读取（客户端启动时只读取一次）。
+- 配置文件按不可信输入校验：`refreshMinutes` 会被限制在 1–1440；非有限坐标（例如 JSON 数字 `1e400`，解析后为 `Infinity`）会被视为未设置（`null`）；有限的越界坐标仍会显示在设置界面中，但保存时会被范围校验拒绝。若 JSON 完全无法读取，则使用内置默认值并在日志中记录一条警告。
 
 ## 外部 API 与署名
 
@@ -62,7 +63,7 @@ Tide-reallocation 可能从客户端访问以下两个第三方 HTTPS 服务，*
 | 服务 | 请求 | 频率 | 发出内容 | 保留内容 |
 | --- | --- | --- | --- | --- |
 | [FreeIPAPI](https://freeipapi.com/) | `GET https://free.freeipapi.com/api/v1/json/` | 仅在用户设置 `autoLocate: true` 后：每次启动一次；失败后每分钟重试，最多连续 20 次 | 无请求参数/正文；服务器必然会看到请求来源 IP | 仅读取响应中的 `latitude`、`longitude`；`ipAddress`、`cityName` 等其余字段被忽略，不会保存或记录 |
-| [Open-Meteo](https://open-meteo.com/) | `GET https://api.open-meteo.com/v1/forecast?...&current=temperature_2m&temperature_unit=celsius&timezone=auto` | 在 `autoLocate: true` 或有效手动经纬度配置后：启动时一次，之后每 `refreshMinutes`（默认 15 分钟）；失败后每分钟重试，最多连续 20 次 | 保留 4 位小数的经纬度和固定查询参数；UA 为 `Tide-reallocation/0.1.0` | 当前 `temperature_2m`（°C） |
+| [Open-Meteo](https://open-meteo.com/) | `GET https://api.open-meteo.com/v1/forecast?...&current=temperature_2m&temperature_unit=celsius&timezone=auto` | 在 `autoLocate: true` 或有效手动经纬度配置后：启动时一次，之后每 `refreshMinutes`（默认 15 分钟）；失败后每分钟重试，最多连续 20 次 | 保留 4 位小数的经纬度和固定查询参数；UA 为 `Tide-reallocation/0.1.1` | 当前 `temperature_2m`（°C） |
 
 **署名与服务条款**
 
@@ -85,11 +86,15 @@ gradlew.bat build
 
 mod jar 输出到 `build/libs/`。`gradlew.bat runClient` 可启动开发客户端（需要 Tide 通过 `build.gradle` 的 `localRuntime` 依赖可用）。
 
+## 更新日志
+
+版本历史与 v0.1.1 的更新内容见 [CHANGELOG.md](CHANGELOG.md)。
+
 ## 许可证
 
 本项目代码采用 Mozilla Public License 2.0（MPL-2.0），见 `LICENSE`。
 Tide-2 由其作者以 MPL-2.0 许可开发。NeoForge MDK 模板声明保留在 `TEMPLATE_LICENSE.txt` 中。Tide 归属说明与改色贴图来源见 `THIRD_PARTY_NOTICES.md`。
 
-分发的 `tide_reallocation-0.1.0.jar` 还在 `META-INF/` 内附带了 `LICENSE`、`TEMPLATE_LICENSE.txt`、`THIRD_PARTY_NOTICES.md` 和 `licenses/Tide-2/LICENSE.txt` 的副本；mod 元数据也声明了 `license="MPL-2.0"` 并给出源码仓库链接。
+分发的 `tide_reallocation-0.1.1.jar` 还在 `META-INF/` 内附带了 `LICENSE`、`TEMPLATE_LICENSE.txt`、`THIRD_PARTY_NOTICES.md` 和 `licenses/Tide-2/LICENSE.txt` 的副本；mod 元数据也声明了 `license="MPL-2.0"` 并给出源码仓库链接。
 
 开放前检查记录见 [OPEN_SOURCE_ASSESSMENT.md](OPEN_SOURCE_ASSESSMENT.md)。
